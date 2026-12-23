@@ -49,3 +49,28 @@ test('explains a refusal', async () => {
   const get = (async () => new Response('', { status: 429 })) as typeof fetch;
   await assert.rejects(searchOnline(['poulet'], get), /trop de demandes/);
 });
+
+const busy = () =>
+  new Response(JSON.stringify({ error: { code: 'cirrussearch-too-busy-error', info: 'Search is currently too busy.' } }));
+const noWait = async () => {};
+
+test('asks again when the search is overloaded', async () => {
+  let calls = 0;
+  const get = (async () =>
+    ++calls === 1 ? busy() : new Response(JSON.stringify({ query: { pages: [page] } }))) as typeof fetch;
+  assert.equal((await searchOnline(['poulet'], get, noWait)).length, 1);
+  assert.equal(calls, 2);
+});
+
+test('gives up after six tries', async () => {
+  let calls = 0;
+  const get = (async () => (calls++, busy())) as typeof fetch;
+  await assert.rejects(searchOnline(['poulet'], get, noWait), /surchargée/);
+  assert.equal(calls, 6);
+});
+
+test('keeps what the other ingredients found', async () => {
+  const get = (async (url: string) =>
+    url === searchUrl('poulet') ? new Response(JSON.stringify({ query: { pages: [page] } })) : busy()) as typeof fetch;
+  assert.equal((await searchOnline(['poulet', 'riz'], get, noWait)).length, 1);
+});

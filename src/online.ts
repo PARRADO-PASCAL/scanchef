@@ -101,24 +101,50 @@ export function parseRecipe({ pageid, title, revisions }: Page): Recipe | null {
   };
 }
 
-export async function searchOnline(
-  have: Iterable<string>,
-  get: typeof fetch = fetch
-): Promise<Recipe[]> {
-  const wanted = [...have].filter((id) => !STAPLES.has(id) && !id.startsWith('?'));
-  const found = new Map<string, Recipe>();
-  for (const ingredient of wanted.slice(0, MAX_SEARCHES)) {
+/** Pauses before asking again when the search engine is overloaded. */
+const RETRY_DELAYS = [1000, 2000, 3000, 5000, 8000];
+
+type Answer = { error?: { code?: string; info: string }; query?: { pages?: Page[] } };
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Pages found for one ingredient. An overload comes back as an error in a 200 answer. */
+async function searchPages(ingredient: string, get: typeof fetch, wait: typeof pause): Promise<Page[]> {
+  for (let attempt = 0; ; attempt++) {
     const response = await get(searchUrl(ingredient), {
       headers: { 'User-Agent': USER_AGENT, 'Api-User-Agent': USER_AGENT },
     });
     if (response.status === 429) throw new Error('Wikibooks reçoit trop de demandes, réessaie dans une minute');
     if (!response.ok) throw new Error(`Wikibooks a répondu ${response.status}`);
-    const data = (await response.json()) as { error?: { info: string }; query?: { pages?: Page[] } };
-    if (data.error) throw new Error(data.error.info);
-    for (const page of data.query?.pages ?? []) {
-      const recipe = parseRecipe(page);
-      if (recipe) found.set(recipe.id, recipe);
+    const data = (await response.json()) as Answer;
+    if (!data.error) return data.query?.pages ?? [];
+    if (data.error.code !== 'cirrussearch-too-busy-error') throw new Error(data.error.info);
+    if (attempt === RETRY_DELAYS.length) {
+      throw new Error('La recherche Wikibooks est surchargée, réessaie dans une minute');
+    }
+    await wait(RETRY_DELAYS[attempt]);
+  }
+}
+
+export async function searchOnline(
+  have: Iterable<string>,
+  get: typeof fetch = fetch,
+  wait: typeof pause = pause
+): Promise<Recipe[]> {
+  const wanted = [...have].filter((id) => !STAPLES.has(id) && !id.startsWith('?'));
+  const found = new Map<string, Recipe>();
+  let failure: unknown;
+  for (const ingredient of wanted.slice(0, MAX_SEARCHES)) {
+    try {
+      for (const page of await searchPages(ingredient, get, wait)) {
+        const recipe = parseRecipe(page);
+        if (recipe) found.set(recipe.id, recipe);
+      }
+    } catch (error) {
+      // What the other ingredients found is still worth showing.
+      failure = error;
     }
   }
+  if (failure && !found.size) throw failure;
   return [...found.values()];
 }
