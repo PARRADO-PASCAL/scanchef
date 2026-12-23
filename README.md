@@ -1,6 +1,6 @@
 # ScanChef
 
-L'appli lit un ticket de caisse en photo, n'en garde que ce qui sert à cuisiner, puis propose des recettes classées selon ces achats. Les recettes peuvent être gardées en favoris. Tout se passe sur le téléphone : la lecture avec ML Kit, et les corrections dans une base SQLite.
+L'appli lit un ticket de caisse en photo, n'en garde que ce qui sert à cuisiner, puis propose des recettes classées selon ces achats. Les recettes peuvent être gardées en favoris. La lecture du ticket se fait sur le téléphone : la lecture avec ML Kit, et les corrections dans une base SQLite.
 
 Quand un poids manque, on peut le saisir ou photographier l'emballage. Une correction vaut aussi pour les tickets suivants.
 
@@ -34,3 +34,7 @@ La variante `release` fonctionne ensuite sans ordinateur. Pour développer avec 
 Pour le régénérer après une modification, télécharge `metro-chef-recipes.json` depuis cette page, puis :
 
     node scripts/build-recipes.ts metro-chef-recipes.json
+
+## Recherche en ligne
+
+`src/online.ts` cherche dans le [livre de cuisine de Wikibooks](https://fr.wikibooks.org/wiki/Livre_de_cuisine) (CC BY-SA 4.0), à la demande de l'utilisateur. Seuls des noms d'ingrédients sont envoyés. Les tests utilisent une page inventée : le format réel reste à vérifier sur téléphone.

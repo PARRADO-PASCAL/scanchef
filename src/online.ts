@@ -1,0 +1,119 @@
+/**
+ * Live recipe search in the French Wikibooks cookbook (CC BY-SA 4.0).
+ * Only ingredient names leave the phone: never the receipt or its photo.
+ */
+import { ingredientOf, STAPLES, displayName } from './ingredients.ts';
+import type { Recipe } from './recipes.ts';
+
+const API = 'https://fr.wikibooks.org/w/api.php';
+/** One request per ingredient, so only a few. */
+const MAX_SEARCHES = 3;
+
+type Page = {
+  pageid: number;
+  title: string;
+  revisions?: { slots?: { main?: { content?: string } } }[];
+};
+
+export function searchUrl(ingredient: string): string {
+  const params = {
+    action: 'query',
+    format: 'json',
+    formatversion: '2',
+    generator: 'search',
+    gsrsearch: `intitle:"Livre de cuisine" ${displayName(ingredient)}`,
+    gsrlimit: '20',
+    prop: 'revisions',
+    rvprop: 'content',
+    rvslots: 'main',
+  };
+  const query = Object.entries(params)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&');
+  return `${API}?${query}`;
+}
+
+/** Turns wiki markup into the text a reader would see. */
+export function plainText(wiki: string): string {
+  let text = wiki
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, '')
+    .replace(/\[\[(?:Fichier|File|Image|Catégorie|Category):(?:\[\[[^\]]*\]\]|[^\]])*\]\]/gi, '')
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
+    .replace(/\[https?:\S+ ([^\]]*)\]/g, '$1')
+    // {{unité|200|g}} and the like read as their values.
+    .replace(/\{\{\s*(?:unité|unit|nombre|formatnum)\s*[|:]([^{}]*)\}\}/gi, (_, values: string) =>
+      values.split('|').join(' ')
+    );
+  // Other templates, innermost first.
+  while (/\{\{[^{}]*\}\}/.test(text)) text = text.replace(/\{\{[^{}]*\}\}/g, '');
+  return text
+    .replace(/<[^>]+>/g, '')
+    .replace(/'{2,}/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Null when the page does not hold both a list of ingredients and a preparation. */
+export function parseRecipe({ pageid, title, revisions }: Page): Recipe | null {
+  const wiki = revisions?.[0]?.slots?.main?.content;
+  if (!wiki) return null;
+  const ingredients: string[] = [];
+  const steps: string[] = [];
+  let part: 'ingredients' | 'steps' | null = null;
+  let partLevel = 0;
+
+  for (const raw of wiki.split('\n')) {
+    const heading = /^(={2,6})\s*(.*?)\s*\1\s*$/.exec(raw.trim());
+    if (heading) {
+      const level = heading[1].length;
+      const name = plainText(heading[2]).toLowerCase();
+      if (/ingr[ée]dient/.test(name)) [part, partLevel] = ['ingredients', level];
+      else if (/pr[ée]paration|r[ée]alisation|recette|cuisson/.test(name)) [part, partLevel] = ['steps', level];
+      // A deeper heading belongs to the current part, such as "Pour la sauce".
+      else if (level <= partLevel) part = null;
+      continue;
+    }
+    const item = /^\s*[*#:;]+/.exec(raw);
+    const line = plainText(item ? raw.slice(item[0].length) : raw);
+    if (!line) continue;
+    if (part === 'ingredients' && item) ingredients.push(line);
+    else if (part === 'steps' && !line.startsWith('{|') && !line.startsWith('|')) steps.push(line);
+  }
+  if (!ingredients.length || !steps.length) return null;
+
+  return {
+    id: `WIKI-${pageid}`,
+    title: title.replace(/^.*\//, ''),
+    category: 'Wikibooks',
+    servings: null,
+    minutes: null,
+    chef: null,
+    url: `https://fr.wikibooks.org/wiki/${encodeURI(title.replace(/ /g, '_'))}`,
+    ingredients: ingredients.map((text) => ({ text, id: ingredientOf(text) })),
+    steps,
+  };
+}
+
+export async function searchOnline(
+  have: Iterable<string>,
+  get: typeof fetch = fetch
+): Promise<Recipe[]> {
+  const wanted = [...have].filter((id) => !STAPLES.has(id) && !id.startsWith('?'));
+  const found = new Map<string, Recipe>();
+  for (const ingredient of wanted.slice(0, MAX_SEARCHES)) {
+    const response = await get(searchUrl(ingredient), {
+      headers: { 'Api-User-Agent': 'ScanChef/1.4 (recipe app prototype)' },
+    });
+    if (response.status === 429) throw new Error('Wikibooks reçoit trop de demandes, réessaie dans une minute');
+    if (!response.ok) throw new Error(`Wikibooks a répondu ${response.status}`);
+    const data = (await response.json()) as { error?: { info: string }; query?: { pages?: Page[] } };
+    if (data.error) throw new Error(data.error.info);
+    for (const page of data.query?.pages ?? []) {
+      const recipe = parseRecipe(page);
+      if (recipe) found.set(recipe.id, recipe);
+    }
+  }
+  return [...found.values()];
+}

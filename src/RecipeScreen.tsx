@@ -66,7 +66,7 @@ export function RecipeScreen(props: Props) {
 
             {url && (
               <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(url).catch(() => {})}>
-                Recette{recipe.chef ? ` de ${recipe.chef}` : ''}, METRO France (metro.fr), licence CC BY 4.0
+                {attribution(recipe)}
               </Text>
             )}
             <Button secondary label="Retour" onPress={onClose} />
@@ -75,6 +75,11 @@ export function RecipeScreen(props: Props) {
       </SafeAreaProvider>
     </Modal>
   );
+}
+
+function attribution({ id, chef }: Recipe) {
+  if (id.startsWith('WIKI-')) return 'Recette du livre de cuisine de Wikibooks et ses contributeurs, licence CC BY-SA 4.0';
+  return `Recette${chef ? ` de ${chef}` : ''}, METRO France (metro.fr), licence CC BY 4.0`;
 }
 
 export function summary({ category, minutes, servings }: Recipe) {

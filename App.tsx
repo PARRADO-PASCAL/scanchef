@@ -17,6 +17,7 @@ import recipeData from './data/recipes.json';
 import { applyCorrections, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
+import { searchOnline } from './src/online';
 import { createItem, formatSize, parseReceipt, type ReceiptItem } from './src/parseReceipt';
 import { describe, pickPhoto, readRows } from './src/readPhoto';
 import { compare, suggest, type Recipe, type Suggestion } from './src/recipes';
@@ -24,9 +25,11 @@ import { RecipeScreen, summary } from './src/RecipeScreen';
 import {
   loadAtHome,
   loadFavourites,
+  loadOnlineFavourites,
   loadReceipt,
   saveAtHome,
   saveFavourites,
+  saveOnlineFavourites,
   saveReceipt,
   type Reading,
 } from './src/storage';
@@ -47,6 +50,10 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('shopping');
   const [reading, setReading] = useState<Reading | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
+  const [online, setOnline] = useState<Recipe[] | null>(null);
+  const [kept, setKept] = useState<Recipe[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
   const [home, setHome] = useState<string[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
   const [opened, setOpened] = useState<Recipe | null>(null);
@@ -65,9 +72,31 @@ export default function App() {
   const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
   const { ready, incomplete } = useMemo(() => suggest(RECIPES, have), [have]);
   const saved = useMemo(
-    () => RECIPES.filter(({ id }) => favourites.includes(id)).map((recipe) => compare(recipe, have)),
-    [favourites, have]
+    () =>
+      [...RECIPES, ...kept]
+        .filter(({ id }) => favourites.includes(id))
+        .map((recipe) => compare(recipe, have)),
+    [favourites, kept, have]
   );
+  const fromWeb = useMemo(
+    () =>
+      (online ?? [])
+        .map((recipe) => compare(recipe, have))
+        .sort((a, b) => a.missing.length - b.missing.length || b.owned - a.owned),
+    [online, have]
+  );
+
+  async function search() {
+    setSearching(true);
+    setOnlineError(null);
+    try {
+      setOnline(await searchOnline(have));
+    } catch (error) {
+      setOnlineError(`Recherche impossible : ${describe(error)}`);
+    } finally {
+      setSearching(false);
+    }
+  }
 
   /** Runs a write to the phone's storage without losing what is on screen if it fails. */
   function store(write: () => void) {
@@ -86,6 +115,8 @@ export default function App() {
   const read = useCallback(
     async (uri: string) => {
       setShowAside(false);
+      setOnline(null);
+      setOnlineError(null);
       setMessage(null);
       setBusy(true);
       try {
@@ -105,6 +136,7 @@ export default function App() {
     store(() => {
       setFavourites(loadFavourites());
       setHome(loadAtHome());
+      setKept(loadOnlineFavourites());
       setReading(loadReceipt());
     });
     // Android may kill the app while the camera is open; recover the photo on restart.
@@ -156,7 +188,14 @@ export default function App() {
   function toggleFavourite(id: string) {
     const next = favourites.includes(id) ? favourites.filter((f) => f !== id) : [...favourites, id];
     setFavourites(next);
-    store(() => saveFavourites(next));
+    const others = kept.filter((recipe) => recipe.id !== id);
+    const found = next.includes(id) ? online?.find((recipe) => recipe.id === id) : undefined;
+    const nextKept = found ? [...others, found] : others;
+    setKept(nextKept);
+    store(() => {
+      saveFavourites(next);
+      saveOnlineFavourites(nextKept);
+    });
   }
 
   function toggleAtHome(need: string) {
@@ -279,7 +318,22 @@ export default function App() {
         )}
         {tab === 'recipes' && (
           <RecipeList
-            sections={
+            header={
+              have.size > 0 ? (
+                <View style={styles.header}>
+                  <Button label="Chercher en ligne" onPress={search} disabled={searching} />
+                  <Text style={styles.detail}>
+                    Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
+                  </Text>
+                  {searching && <ActivityIndicator />}
+                  {onlineError && <Text style={styles.message}>{onlineError}</Text>}
+                  {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
+                </View>
+              ) : null
+            }
+            sections={[
+              ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
+              ...(
               ready.length + incomplete.length === 0
                 ? []
                 : [
@@ -293,7 +347,8 @@ export default function App() {
                     },
                     { title: 'Il manque des ingrédients', data: incomplete },
                   ]
-            }
+              ),
+            ]}
             empty="Scanne un ticket pour voir les recettes qui utilisent tes achats."
             onOpen={setOpened}
           />
@@ -332,6 +387,7 @@ export default function App() {
 }
 
 function RecipeList(props: {
+  header?: React.ReactElement | null;
   sections: { title?: string; note?: string; data: Suggestion[] }[];
   empty: string;
   onOpen: (recipe: Recipe) => void;
@@ -340,6 +396,7 @@ function RecipeList(props: {
     <SectionList
       sections={props.sections}
       stickySectionHeadersEnabled={false}
+      ListHeaderComponent={props.header ?? undefined}
       keyExtractor={({ recipe }) => recipe.id}
       contentContainerStyle={styles.list}
       ListEmptyComponent={<Text style={styles.hint}>{props.empty}</Text>}
@@ -402,7 +459,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 12 },
   content: { padding: 16, gap: 20 },
   list: { paddingHorizontal: 16, paddingVertical: 8 },
-  header: { paddingTop: 16 },
+  header: { paddingTop: 16, gap: 6 },
   hint: { fontSize: 16, color: colors.muted, paddingVertical: 8 },
   message: { fontSize: 16, color: colors.alert },
   banner: { padding: 16 },
