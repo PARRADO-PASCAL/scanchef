@@ -74,3 +74,8 @@ test('keeps what the other ingredients found', async () => {
     url === searchUrl('poulet') ? new Response(JSON.stringify({ query: { pages: [page] } })) : busy()) as typeof fetch;
   assert.equal((await searchOnline(['poulet', 'riz'], get, noWait)).length, 1);
 });
+
+test('keeps the word a template wraps', () => {
+  assert.equal(plainText('30 g de {{i|beurre}} doux'), '30 g de beurre doux');
+  assert.equal(plainText('{{frac|1|2}} litre de lait{{Référence nécessaire|date=2020}}'), '1/2 litre de lait');
+});

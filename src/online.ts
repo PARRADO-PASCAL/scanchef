@@ -46,12 +46,20 @@ export function plainText(wiki: string): string {
     .replace(/\[\[(?:Fichier|File|Image|Catégorie|Category):(?:\[\[[^\]]*\]\]|[^\]])*\]\]/gi, '')
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
     .replace(/\[https?:\S+ ([^\]]*)\]/g, '$1')
+    // {{frac|1|2}} reads as 1/2.
+    .replace(/\{\{\s*(?:frac|fraction)\s*\|\s*([^{}|]*)\|\s*([^{}|]*)\}\}/gi, '$1/$2')
     // {{unité|200|g}} and the like read as their values.
     .replace(/\{\{\s*(?:unité|unit|nombre|formatnum)\s*[|:]([^{}]*)\}\}/gi, (_, values: string) =>
       values.split('|').join(' ')
     );
-  // Other templates, innermost first.
-  while (/\{\{[^{}]*\}\}/.test(text)) text = text.replace(/\{\{[^{}]*\}\}/g, '');
+  // Other templates, innermost first. A word wrapped in one, such as an ingredient, is its
+  // last unnamed value: dropping the whole template would lose it.
+  while (/\{\{[^{}]*\}\}/.test(text)) {
+    text = text.replace(/\{\{([^{}]*)\}\}/g, (_, body: string) => {
+      const values = body.split('|').slice(1).filter((value) => value.trim() && !value.includes('='));
+      return values.at(-1)?.trim() ?? '';
+    });
+  }
   return text
     .replace(/<[^>]+>/g, '')
     .replace(/'{2,}/g, '')
