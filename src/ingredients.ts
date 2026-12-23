@@ -87,3 +87,13 @@ export function cookingIngredientOf(product: string): string | null {
   if (NOT_FOR_COOKING.test(text.replace(/sucre glace/g, 'sucre').replace(/jus de citron/g, 'citron'))) return null;
   return ingredientOf(product);
 }
+
+const ACCENTS: Record<string, string> = {
+  echalote: 'échalote', epinard: 'épinard', mais: 'maïs', celeri: 'céleri', peche: 'pêche',
+  boeuf: 'bœuf', oeuf: 'œuf', creme: 'crème', chevre: 'chèvre', pates: 'pâtes', maizena: 'maïzena',
+  gelatine: 'gélatine', 'noix de coco': 'noix ou lait de coco', cacahuete: 'cacahuète', sesame: 'sésame', capre: 'câpre',
+  'pate feuilletee': 'pâte feuilletée', 'pate brisee': 'pâte brisée', 'pate a pizza': 'pâte à pizza',
+};
+
+/** The ingredient as it should be written on screen. */
+export const displayName = (ingredient: string) => ACCENTS[ingredient] ?? ingredient;

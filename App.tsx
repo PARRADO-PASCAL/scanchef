@@ -3,9 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   ScrollView,
+  SectionList,
   Share,
   StyleSheet,
   Text,
@@ -19,9 +19,17 @@ import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
 import { createItem, formatSize, parseReceipt, type ReceiptItem } from './src/parseReceipt';
 import { describe, pickPhoto, readRows } from './src/readPhoto';
-import { countIngredients, suggest, type Recipe, type Suggestion } from './src/recipes';
+import { compare, suggest, type Recipe, type Suggestion } from './src/recipes';
 import { RecipeScreen, summary } from './src/RecipeScreen';
-import { loadFavourites, loadReceipt, saveFavourites, saveReceipt, type Reading } from './src/storage';
+import {
+  loadAtHome,
+  loadFavourites,
+  loadReceipt,
+  saveAtHome,
+  saveFavourites,
+  saveReceipt,
+  type Reading,
+} from './src/storage';
 import { Button, colors } from './src/ui';
 
 const RECIPES = recipeData as Recipe[];
@@ -39,6 +47,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('shopping');
   const [reading, setReading] = useState<Reading | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
+  const [home, setHome] = useState<string[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
   const [opened, setOpened] = useState<Recipe | null>(null);
   const [showAside, setShowAside] = useState(false);
@@ -52,14 +61,12 @@ export default function App() {
       ),
     [reading]
   );
-  const suggestions = useMemo(() => suggest(RECIPES, bought), [bought]);
-  const saved = useMemo<Suggestion[]>(
-    () =>
-      RECIPES.filter((recipe) => favourites.includes(recipe.id)).map((recipe) => ({
-        recipe,
-        ...countIngredients(recipe, bought),
-      })),
-    [favourites, bought]
+  const atHome = useMemo(() => new Set(home), [home]);
+  const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
+  const { ready, incomplete } = useMemo(() => suggest(RECIPES, have), [have]);
+  const saved = useMemo(
+    () => RECIPES.filter(({ id }) => favourites.includes(id)).map((recipe) => compare(recipe, have)),
+    [favourites, have]
   );
 
   /** Runs a write to the phone's storage without losing what is on screen if it fails. */
@@ -97,6 +104,7 @@ export default function App() {
   useEffect(() => {
     store(() => {
       setFavourites(loadFavourites());
+      setHome(loadAtHome());
       setReading(loadReceipt());
     });
     // Android may kill the app while the camera is open; recover the photo on restart.
@@ -149,6 +157,12 @@ export default function App() {
     const next = favourites.includes(id) ? favourites.filter((f) => f !== id) : [...favourites, id];
     setFavourites(next);
     store(() => saveFavourites(next));
+  }
+
+  function toggleAtHome(need: string) {
+    const next = home.includes(need) ? home.filter((h) => h !== need) : [...home, need];
+    setHome(next);
+    store(() => saveAtHome(next));
   }
 
   const items = reading?.items.map((item, index) => ({ item, index })) ?? [];
@@ -214,7 +228,7 @@ export default function App() {
                 ))}
               </View>
             )}
-            {suggestions.length > 0 && (
+            {bought.size > 0 && (
               <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
             )}
             {reading && <TotalCheck reading={reading} />}
@@ -265,14 +279,28 @@ export default function App() {
         )}
         {tab === 'recipes' && (
           <RecipeList
-            suggestions={suggestions}
+            sections={
+              ready.length + incomplete.length === 0
+                ? []
+                : [
+                    {
+                      title: `Réalisables maintenant (${ready.length})`,
+                      note:
+                        ready.length === 0
+                          ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
+                          : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
+                      data: ready,
+                    },
+                    { title: 'Il manque des ingrédients', data: incomplete },
+                  ]
+            }
             empty="Scanne un ticket pour voir les recettes qui utilisent tes achats."
             onOpen={setOpened}
           />
         )}
         {tab === 'favourites' && (
           <RecipeList
-            suggestions={saved}
+            sections={saved.length > 0 ? [{ data: saved }] : []}
             empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
             onOpen={setOpened}
           />
@@ -291,6 +319,8 @@ export default function App() {
           <RecipeScreen
             recipe={opened}
             bought={bought}
+            atHome={atHome}
+            onToggleAtHome={toggleAtHome}
             favourite={favourites.includes(opened.id)}
             onToggleFavourite={() => toggleFavourite(opened.id)}
             onClose={() => setOpened(null)}
@@ -302,29 +332,46 @@ export default function App() {
 }
 
 function RecipeList(props: {
-  suggestions: Suggestion[];
+  sections: { title?: string; note?: string; data: Suggestion[] }[];
   empty: string;
   onOpen: (recipe: Recipe) => void;
 }) {
   return (
-    <FlatList
-      data={props.suggestions}
+    <SectionList
+      sections={props.sections}
+      stickySectionHeadersEnabled={false}
       keyExtractor={({ recipe }) => recipe.id}
       contentContainerStyle={styles.list}
       ListEmptyComponent={<Text style={styles.hint}>{props.empty}</Text>}
-      renderItem={({ item: { recipe, owned, needed } }) => (
+      renderSectionHeader={({ section }) =>
+        section.title ? (
+          <View style={styles.header}>
+            <Text style={styles.section}>{section.title}</Text>
+            {section.note && <Text style={styles.detail}>{section.note}</Text>}
+          </View>
+        ) : null
+      }
+      renderItem={({ item: { recipe, missing } }) => (
         <Pressable accessibilityRole="button" style={styles.item} onPress={() => props.onOpen(recipe)}>
           <View style={styles.itemText}>
             <Text style={styles.name}>{recipe.title}</Text>
             <Text style={styles.detail}>{summary(recipe)}</Text>
-            <Text style={styles.owned}>
-              {owned} ingrédient{owned > 1 ? 's' : ''} sur {needed} dans tes courses
-            </Text>
+            {missing.length === 0 ? (
+              <Text style={styles.owned}>Tu as tous les ingrédients</Text>
+            ) : (
+              <Text style={styles.missing}>{describeMissing(missing)}</Text>
+            )}
           </View>
         </Pressable>
       )}
     />
   );
+}
+
+function describeMissing(missing: string[]) {
+  const shown = missing.slice(0, 5).join(', ');
+  const more = missing.length - 5;
+  return `Il manque : ${shown}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`;
 }
 
 function contentOf({ quantity, size }: ReceiptItem) {
@@ -355,6 +402,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 12 },
   content: { padding: 16, gap: 20 },
   list: { paddingHorizontal: 16, paddingVertical: 8 },
+  header: { paddingTop: 16 },
   hint: { fontSize: 16, color: colors.muted, paddingVertical: 8 },
   message: { fontSize: 16, color: colors.alert },
   banner: { padding: 16 },

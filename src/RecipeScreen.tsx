@@ -1,19 +1,21 @@
-import { Linking, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { STAPLES } from './ingredients';
-import type { Recipe } from './recipes';
+import { requirement, type Recipe } from './recipes';
 import { Button, colors } from './ui';
 
 type Props = {
   recipe: Recipe;
   bought: ReadonlySet<string>;
+  atHome: ReadonlySet<string>;
+  onToggleAtHome: (need: string) => void;
   favourite: boolean;
   onToggleFavourite: () => void;
   onClose: () => void;
 };
 
-export function RecipeScreen({ recipe, bought, favourite, onToggleFavourite, onClose }: Props) {
+export function RecipeScreen(props: Props) {
+  const { recipe, bought, atHome, favourite, onToggleAtHome, onToggleFavourite, onClose } = props;
   const { url } = recipe;
   return (
     <Modal animationType="slide" onRequestClose={onClose}>
@@ -30,14 +32,25 @@ export function RecipeScreen({ recipe, bought, favourite, onToggleFavourite, onC
 
             <View>
               <Text style={styles.heading}>Ingrédients</Text>
-              {recipe.ingredients.map(({ text, id }, index) => {
-                const have = id !== null && bought.has(id);
-                const note = have ? 'acheté' : id && STAPLES.has(id) ? 'placard' : '';
+              <Text style={styles.muted}>Touche un ingrédient manquant si tu en as déjà chez toi.</Text>
+              {recipe.ingredients.map((line, index) => {
+                const need = requirement(line);
+                const isBought = need !== null && bought.has(need);
+                const isHome = need !== null && !isBought && atHome.has(need);
+                const missing = need !== null && !isBought && !isHome;
                 return (
-                  <View key={index} style={styles.ingredient}>
-                    <Text style={[styles.text, styles.grow, have && styles.have]}>{text}</Text>
-                    {note !== '' && <Text style={have ? styles.haveNote : styles.muted}>{note}</Text>}
-                  </View>
+                  <Pressable
+                    key={index}
+                    accessibilityRole="button"
+                    disabled={need === null || isBought}
+                    style={styles.ingredient}
+                    onPress={() => need && onToggleAtHome(need)}
+                  >
+                    <Text style={[styles.text, styles.grow]}>{line.text}</Text>
+                    <Text style={missing ? styles.missing : need ? styles.have : styles.muted}>
+                      {missing ? 'manque' : isBought ? 'acheté' : isHome ? 'chez toi' : 'placard'}
+                    </Text>
+                  </Pressable>
                 );
               })}
             </View>
@@ -84,8 +97,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
-  have: { fontWeight: '600' },
-  haveNote: { fontSize: 14, fontWeight: '600', color: colors.green },
+  missing: { fontSize: 14, fontWeight: '600', color: colors.alert },
+  have: { fontSize: 14, fontWeight: '600', color: colors.green },
   steps: { gap: 8 },
   link: { fontSize: 14, color: colors.green, textDecorationLine: 'underline' },
 });

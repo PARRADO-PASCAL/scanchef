@@ -1,4 +1,10 @@
-import { STAPLES } from './ingredients.ts';
+import { displayName, STAPLES } from './ingredients.ts';
+
+export type RecipeLine = {
+  text: string;
+  /** The ingredient it stands for, or null when unknown. */
+  id: string | null;
+};
 
 export type Recipe = {
   id: string;
@@ -9,35 +15,49 @@ export type Recipe = {
   chef: string | null;
   /** Page of a METRO recipe; null for our own. */
   url: string | null;
-  /** id: the ingredient it stands for, or null when unknown. */
-  ingredients: { text: string; id: string | null }[];
+  ingredients: RecipeLine[];
   steps: string[];
 };
 
-export type Suggestion = { recipe: Recipe; owned: number; needed: number };
+export type Suggestion = {
+  recipe: Recipe;
+  owned: number;
+  /** Names of what is left to buy, staples aside. Empty: ready to cook. */
+  missing: string[];
+};
 
-export function countIngredients(recipe: Recipe, bought: ReadonlySet<string>) {
-  const needed = new Set<string>();
-  for (const { text, id } of recipe.ingredients) {
-    if (!id) needed.add(`? ${text}`);
-    else if (!STAPLES.has(id)) needed.add(id);
+/** What must be owned to cover a line; null for a staple, assumed to be at home. */
+export function requirement({ text, id }: RecipeLine): string | null {
+  if (!id) return `? ${text}`;
+  return STAPLES.has(id) ? null : id;
+}
+
+export function compare(recipe: Recipe, have: ReadonlySet<string>): Suggestion {
+  const needs = new Map<string, string>();
+  for (const line of recipe.ingredients) {
+    const need = requirement(line);
+    if (need) needs.set(need, line.id ? displayName(line.id) : line.text);
   }
-  const owned = [...needed].filter((id) => bought.has(id)).length;
-  return { owned, needed: needed.size };
+  const missing = [...needs].filter(([need]) => !have.has(need)).map(([, name]) => name);
+  return { recipe, owned: needs.size - missing.length, missing };
 }
 
 /**
- * Recipes that use what was bought, best first. Squaring favours recipes that use
- * several products, while still penalising long lists of missing ingredients.
+ * Recipes that use what is available: those that can be cooked now, then those
+ * that lack something, starting with the fewest missing ingredients.
  */
-export function suggest(recipes: Recipe[], bought: ReadonlySet<string>, limit = 30): Suggestion[] {
-  return recipes
-    .map((recipe) => ({ recipe, ...countIngredients(recipe, bought) }))
+export function suggest(recipes: Recipe[], have: ReadonlySet<string>, limit = 40) {
+  const found = recipes
+    .map((recipe) => compare(recipe, have))
     .filter(({ owned }) => owned > 0)
     .sort(
       (a, b) =>
-        b.owned ** 2 / b.needed - a.owned ** 2 / a.needed ||
+        a.missing.length - b.missing.length ||
+        b.owned - a.owned ||
         (a.recipe.minutes ?? 999) - (b.recipe.minutes ?? 999)
-    )
-    .slice(0, limit);
+    );
+  return {
+    ready: found.filter(({ missing }) => missing.length === 0),
+    incomplete: found.filter(({ missing }) => missing.length > 0).slice(0, limit),
+  };
 }

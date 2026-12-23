@@ -33,11 +33,19 @@ test('leaves out what is not used in a recipe', () => {
 });
 
 test('ranks recipes by what was bought', () => {
-  const found = suggest(recipes, new Set(['pates', 'lardon', 'oeuf', 'parmesan']));
-  assert.equal(found[0].recipe.title, 'Pâtes à la carbonara');
-  assert.deepEqual([found[0].owned, found[0].needed], [4, 4]);
-  assert.ok(found.every((s) => s.owned > 0));
-  assert.deepEqual(suggest(recipes, new Set()), []);
+  const { ready, incomplete } = suggest(recipes, new Set(['pates', 'lardon', 'oeuf', 'parmesan']));
+  assert.ok(ready.some((s) => s.recipe.title === 'Pâtes à la carbonara'));
+  assert.ok(ready.every((s) => s.missing.length === 0 && s.owned > 0));
+  assert.ok(incomplete.every((s) => s.missing.length > 0 && s.owned > 0));
+  const counts = incomplete.map((s) => s.missing.length);
+  assert.deepEqual(counts, [...counts].sort((a, b) => a - b));
+  assert.deepEqual(suggest(recipes, new Set()), { ready: [], incomplete: [] });
+});
+
+test('names what is missing, staples aside', () => {
+  const { incomplete } = suggest(recipes, new Set(['poulet', 'amande', 'jambon']), 400);
+  const almond = incomplete.find((s) => s.recipe.title === 'Poulet aux amandes');
+  assert.deepEqual(almond?.missing, ['oignon', 'sauce soja', 'miel']);
 });
 
 test('recipe data is complete', () => {
