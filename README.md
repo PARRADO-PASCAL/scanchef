@@ -1,49 +1,50 @@
 # ScanChef
 
-L'appli lit un ticket de caisse en photo, n'en garde que ce qui sert à cuisiner, puis propose des recettes classées selon ces achats. Les recettes peuvent être gardées en favoris. La lecture du ticket se fait sur le téléphone : la lecture avec ML Kit, et les corrections dans une base SQLite.
+The app reads a photo of a till receipt, keeps only what can be cooked, then suggests recipes ranked by what was bought. Recipes can be saved as favourites. The receipt is read on the phone: recognition with ML Kit, corrections in a SQLite database. The interface is in French.
 
-Quand un poids manque, on peut le saisir ou photographier l'emballage. Une correction vaut aussi pour les tickets suivants.
+When a weight is missing, it can be typed in or read from a photo of the package. A correction also applies to later receipts.
 
-## Lancer sur un téléphone Android
+## Run on an Android phone
 
-Il faut Node 22, Android Studio (SDK et JDK) et un téléphone branché en USB avec le débogage activé.
+You need Node 22, Android Studio (SDK and JDK) and a phone connected over USB with debugging enabled.
 
     npm install
     npx expo run:android --device --variant release
 
-La variante `release` fonctionne ensuite sans ordinateur. Pour développer avec rechargement à chaud, retire `--variant release`. Expo Go ne convient pas, car ML Kit contient du code natif.
+The `release` variant then works without a computer. To develop with hot reloading, remove `--variant release`. Expo Go does not work, because ML Kit contains native code.
 
-## Vérifier le code
+## Check the code
 
     npm run typecheck
     npm test
 
-- `src/receiptRows.ts` remet chaque prix en face de son produit et corrige l'inclinaison de la photo.
-- `src/parseReceipt.ts` reconnaît les produits et écarte TVA, totaux et paiement.
-- `src/chains.test.ts` contient des extraits de vrais tickets, par enseigne. Pour une nouvelle enseigne, ajoute un cas ici.
-- `src/ingredients.ts` liste les ingrédients connus. Il sert à trier les achats et à les comparer aux recettes.
-- `src/recipes.ts` classe les recettes.
+- `src/receiptRows.ts` puts each price back next to its product and corrects a tilted photo.
+- `src/parseReceipt.ts` recognises products and leaves out VAT, totals and payment.
+- `src/chains.test.ts` holds excerpts of real receipts, per store chain. For a new chain, add a case there.
+- `src/ingredients.ts` lists the known ingredients. It is used to sort purchases and to compare them with recipes.
+- `src/recipes.ts` ranks the recipes.
 
-## Recettes
+## Recipes
 
-`data/recipes.json` est généré, ne le modifie pas à la main. Il réunit :
+`data/recipes.json` is generated, do not edit it by hand. It combines:
 
-- 30 recettes simples écrites pour ScanChef, dans `data/recettes-maison.txt` ;
-- 369 recettes de METRO France (metro.fr), issues du [jeu de données publié sur data.gouv.fr](https://www.data.gouv.fr/datasets/recettes-de-chefs-pour-professionnels), sans les cocktails. La page indique la licence CC BY 4.0 dans sa description et la Licence Ouverte 2.0 dans sa fiche. Les deux demandent de citer la source, ce que fait l'appli sous chaque recette.
+- 30 simple recipes written for ScanChef, in `data/home-recipes.txt`;
+- 369 recipes from METRO France (metro.fr), taken from the [dataset published on data.gouv.fr](https://www.data.gouv.fr/datasets/recettes-de-chefs-pour-professionnels), without the cocktails. The page states the CC BY 4.0 licence in its description and the Licence Ouverte 2.0 in its record. Both require the source to be credited, which the app does under each recipe.
 
-Pour le régénérer après une modification, télécharge `metro-chef-recipes.json` depuis cette page, puis :
+To rebuild it after a change, download `metro-chef-recipes.json` from that page, then:
 
     node scripts/build-recipes.ts metro-chef-recipes.json
 
-## Recherche en ligne
+## Online search
 
-`src/online.ts` cherche dans le [livre de cuisine de Wikibooks](https://fr.wikibooks.org/wiki/Livre_de_cuisine) (CC BY-SA 4.0), à la demande de l'utilisateur. Seuls des noms d'ingrédients sont envoyés. Les tests utilisent une page inventée : le format réel reste à vérifier sur téléphone.
+`src/online.ts` searches the [Wikibooks cookbook](https://fr.wikibooks.org/wiki/Livre_de_cuisine) in French (CC BY-SA 4.0), when the user asks. Only ingredient names are sent. The tests use a made-up page: the real format still has to be checked on a phone.
 
-## Publier une version
+## Publish a version
 
-Dans l'onglet Actions de GitHub, lance « Release APK » et indique un numéro de version. Le workflow teste le code, compile l'APK, crée le tag `v…` et la release qui contient l'APK. Pousser un tag `v1.5.0` a le même effet.
+Merging into `main` tags the commit `v…` and publishes a release with the APK, once the tests pass and the APK is built. The version is the one in `app.json` when it is higher than the latest tag, otherwise the latest tag with its patch number raised by one. For a new minor or major version, raise the version in `app.json` in the pull request.
 
-Chaque pull request du dépôt produit aussi une pré-release `pr-<numéro>`. Son APK s'installe à côté de l'appli normale, sous le nom « ScanChef PR <numéro> », avec ses propres données. Elle est supprimée à la fermeture de la pull request.
+A release can also be started by hand with "Release APK" in the Actions tab, or by pushing a tag such as `v1.6.0`.
 
-L'APK est signé avec la clé de débogage du modèle React Native, publique et identique partout. Cela convient à un prototype, pas à une publication sur le Play Store.
+Each pull request from a branch of the repository also produces a `pr-<number>` pre-release. Its APK installs next to the normal app, as "ScanChef PR <number>", with its own data. It is deleted when the pull request closes.
 
+The APK is signed with the debug key of the React Native template, which is public and the same everywhere. That is fine for a prototype, not for the Play Store.
