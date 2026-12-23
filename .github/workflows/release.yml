@@ -1,5 +1,7 @@
 # Builds the Android APK, then creates the tag and the GitHub release that carries it.
-# Start it from the Actions tab, or push a tag such as v1.5.0.
+# Every merge into main publishes a release. The version is the one in app.json when it is
+# higher than the latest tag, otherwise the latest tag with its patch number raised by one.
+# It can also be started from the Actions tab, or by pushing a tag such as v1.5.0.
 # A pull request gets its own pre-release, pr-<number>, removed when it closes.
 name: Release APK
 
@@ -7,9 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version, for example 1.5.0 (empty: the one in app.json)"
+        description: "Version, for example 1.5.0 (empty: chosen automatically)"
         required: false
   push:
+    branches: [main]
     tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -49,14 +52,22 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT"; fi
-          VERSION="${VERSION:-$(node -p "require('./app.json').expo.version")}"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(node -p "require('./app.json').expo.version")"
+            TAGS="$(git ls-remote --tags --refs origin 'v*')"
+            LATEST="$(echo "$TAGS" | sed -n 's#.*refs/tags/v\([0-9]*\.[0-9]*\.[0-9]*\)$#\1#p' | sort -V | tail -n 1)"
+            # Without a manual bump of app.json, raise the patch number of the latest tag.
+            if [ -z "$PR" ] && [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$VERSION" "$LATEST" | sort -V | tail -n 1)" = "$LATEST" ]; then
+              VERSION="${LATEST%.*}.$((${LATEST##*.} + 1))"
+            fi
+          fi
           VERSION="${VERSION#v}"
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version invalide : $VERSION"; exit 1
+            echo "::error::Invalid version: $VERSION"; exit 1
           fi
           if [ -n "$PR" ]; then VERSION="$(node -p "require('./app.json').expo.version")"; fi
           if [ -z "$PR" ] && [ "$GITHUB_REF_TYPE" != tag ] && git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null; then
-            echo "::error::Le tag v$VERSION existe déjà"; exit 1
+            echo "::error::Tag v$VERSION already exists"; exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           # Android refuses to update an app with a lower versionCode.
@@ -101,7 +112,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
           gh release delete "pr-$PR" --cleanup-tag --yes || true
           gh release create "pr-$PR" "$APK" --prerelease --latest=false --target "$SHA" \
-            --title "ScanChef PR $PR" --notes "Essai de la pull request #$PR, commit $SHA."
+            --title "ScanChef PR $PR" --notes "Trial build of pull request #$PR, commit $SHA."
 
   cleanup:
     if: >-
@@ -113,4 +124,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh release delete "pr-$PR" --cleanup-tag --yes || echo "Rien à supprimer"
+        run: gh release delete "pr-$PR" --cleanup-tag --yes || echo "Nothing to delete"

@@ -16,9 +16,10 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import recipeData from './data/recipes.json';
-import { applyCorrections, remember } from './src/corrections';
+import { applyCorrections, forget, lookup, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
+import { itemFromRow, rescueLearned } from './src/learn';
 import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
 import { createItem, formatSize, parseReceipt, type ReceiptItem } from './src/parseReceipt';
@@ -67,6 +68,7 @@ export default function App() {
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [home, setHome] = useState<string[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState<Recipe | null>(null);
   const [showAside, setShowAside] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -139,7 +141,7 @@ export default function App() {
       for (const uri of uris) {
         try {
           const rows = await readRows(uri);
-          const parsed = parseReceipt(rows);
+          const parsed = rescueLearned(parseReceipt(rows), lookup);
           const merged = mergeLines(lines, { ...parsed, items: applyCorrections(parsed.items), rows });
           lines = { ...merged.lines, savedId: lines?.savedId };
           duplicates += merged.duplicates;
@@ -271,6 +273,7 @@ export default function App() {
   function remove(index: number) {
     if (!reading) return;
     setEditing(null);
+    store(() => forget(reading.items[index].label));
     update({
       ...reading,
       items: reading.items.filter((_, i) => i !== index),
@@ -281,13 +284,21 @@ export default function App() {
   /** Turns an ignored line into a product and opens it for editing. */
   function recover(index: number) {
     if (!reading) return;
-    const [item] = applyCorrections([createItem(reading.ignored[index], 0)]);
+    const [item] = applyCorrections([itemFromRow(reading.ignored[index])]);
     update({
       ...reading,
       items: [...reading.items, { ...item, cooking: true }],
       ignored: reading.ignored.filter((_, i) => i !== index),
     });
     setEditing(reading.items.length);
+  }
+
+  /** Adds a product the photo did not give, and learns it for the next receipts. */
+  function add(item: ReceiptItem) {
+    setAdding(false);
+    const list = reading ?? { items: [], ignored: [], discounts: 0, total: null, rows: [] };
+    update({ ...list, items: [...list.items, item] });
+    store(() => remember(item));
   }
 
   function toggleFavourite(id: string) {
@@ -383,6 +394,7 @@ export default function App() {
                 ))}
               </View>
             )}
+            <Button secondary label="Ajouter un produit manquant" onPress={() => setAdding(true)} disabled={busy} />
             {bought.size > 0 && (
               <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
             )}
@@ -403,26 +415,21 @@ export default function App() {
             )}
             {reading && showAside && (
               <View>
-                <Text style={styles.detail}>Touche une ligne pour l'ajouter à la liste.</Text>
                 {aside.map(({ item, index }) => (
-                  <Pressable
-                    key={index}
-                    accessibilityRole="button"
-                    style={styles.item}
-                    onPress={() => save(index, { ...item, cooking: true })}
-                  >
-                    <Text style={styles.name}>{item.name}</Text>
-                  </Pressable>
+                  <View key={index} style={styles.item}>
+                    <View style={styles.itemText}>
+                      <Text style={styles.name}>{item.name}</Text>
+                    </View>
+                    <AddButton label={item.name} onPress={() => save(index, { ...item, cooking: true })} />
+                  </View>
                 ))}
                 {reading.ignored.map((row, index) => (
-                  <Pressable
-                    key={`${index}-${row}`}
-                    accessibilityRole="button"
-                    style={styles.item}
-                    onPress={() => recover(index)}
-                  >
-                    <Text style={styles.detail}>{row}</Text>
-                  </Pressable>
+                  <View key={`${index}-${row}`} style={styles.item}>
+                    <View style={styles.itemText}>
+                      <Text style={styles.detail}>{row}</Text>
+                    </View>
+                    <AddButton label={row} onPress={() => recover(index)} />
+                  </View>
                 ))}
               </View>
             )}
@@ -517,6 +524,9 @@ export default function App() {
             onClose={() => setEditing(null)}
           />
         )}
+        {adding && (
+          <ItemEditor item={createItem('', 0)} isNew onSave={add} onClose={() => setAdding(false)} />
+        )}
         {opened && (
           <RecipeScreen
             recipe={opened}
@@ -530,6 +540,19 @@ export default function App() {
         )}
       </SafeAreaView>
     </SafeAreaProvider>
+  );
+}
+
+function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ajouter ${label}`}
+      style={styles.link}
+      onPress={onPress}
+    >
+      <Text style={styles.linkText}>Ajouter</Text>
+    </Pressable>
   );
 }
 

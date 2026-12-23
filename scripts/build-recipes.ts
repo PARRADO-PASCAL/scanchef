@@ -28,7 +28,7 @@ const fromMetro = metro
     steps: r.steps.map((s: any) => clean(s.text)).filter(Boolean),
   }));
 
-const own = readFileSync(new URL('../data/recettes-maison.txt', import.meta.url), 'utf8')
+const own = readFileSync(new URL('../data/home-recipes.txt', import.meta.url), 'utf8')
   .trim()
   .split(/\n\s*\n/)
   .map((block, index) => {

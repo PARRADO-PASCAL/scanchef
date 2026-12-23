@@ -25,6 +25,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules
 
+- Write code, comments, commit messages and documentation in English. Text shown in the app, recipe data and receipt vocabulary stay in French: the app is for French users and French receipts.
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library, run `npx @expo/agent-cli status` to learn whether the app is compatible with Expo Go or needs a development build.
 - Install packages with `npx @expo/agent-cli install <package>`, never with npm, yarn, pnpm, or bun add. It resolves SDK-compatible versions.

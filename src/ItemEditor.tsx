@@ -14,14 +14,16 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { cookingIngredientOf, ingredientOf } from './ingredients';
-import { formatSize, sizesOnPackage, type ReceiptItem, type Size, type Unit } from './parseReceipt';
+import { createItem, formatSize, sizesOnPackage, type ReceiptItem, type Size, type Unit } from './parseReceipt';
 import { describe, pickPhoto, readRows } from './readPhoto';
 import { Button, colors } from './ui';
 
 type Props = {
   item: ReceiptItem;
   onSave: (item: ReceiptItem) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
+  /** A product the user adds by hand, because the photo did not give it. */
+  isNew?: boolean;
   onClose: () => void;
 };
 
@@ -31,7 +33,8 @@ const UNITS: { unit: Unit; label: string }[] = [
   { unit: 'piece', label: 'pièces' },
 ];
 
-export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
+export function ItemEditor({ item, onSave, onRemove, isNew, onClose }: Props) {
+  const [printed, setPrinted] = useState('');
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(String(item.quantity));
   const [amount, setAmount] = useState(item.size ? String(item.size.amount) : '');
@@ -80,6 +83,8 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
     if (amount.trim() && !(value > 0)) return setMessage('Le poids doit être un nombre positif.');
     onSave({
       ...item,
+      // What the app will look for on the next receipts.
+      label: isNew ? createItem(printed.trim() || name.trim(), 0).label : item.label,
       name: name.trim(),
       quantity: count,
       size: amount.trim() ? { amount: value, unit } : null,
@@ -93,7 +98,7 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
         <SafeAreaView style={styles.screen}>
           <KeyboardAvoidingView behavior="padding" style={styles.screen}>
             <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-              <Text style={styles.label}>Sur le ticket : {item.label}</Text>
+              {!isNew && <Text style={styles.label}>Sur le ticket : {item.label}</Text>}
 
               <Text style={styles.label}>Produit</Text>
               <TextInput style={styles.input} value={name} onChangeText={rename} />
@@ -101,6 +106,16 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
                 <Text style={styles.message}>
                   Aucune recette ne connaît ce produit. Écris l'ingrédient simplement, par exemple « tomate ».
                 </Text>
+              )}
+
+              {isNew && (
+                <>
+                  <Text style={styles.label}>Texte écrit sur le ticket (facultatif)</Text>
+                  <TextInput style={styles.input} value={printed} onChangeText={setPrinted} autoCapitalize="characters" />
+                  <Text style={styles.label}>
+                    Recopie-le pour que l'appli reconnaisse ce produit sur tes prochains tickets.
+                  </Text>
+                </>
               )}
 
               <Text style={styles.label}>Quantité achetée</Text>
@@ -153,7 +168,7 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
               <Button label="Enregistrer" onPress={save} disabled={busy} />
               <View style={styles.row}>
                 <Button secondary label="Annuler" onPress={onClose} />
-                <Button secondary label="Retirer de la liste" onPress={onRemove} />
+                {onRemove && <Button secondary label="Retirer de la liste" onPress={onRemove} />}
               </View>
             </ScrollView>
           </KeyboardAvoidingView>

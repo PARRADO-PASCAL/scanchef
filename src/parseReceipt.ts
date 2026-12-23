@@ -29,10 +29,14 @@ export type ParsedReceipt = {
 
 const MONEY = String.raw`-?\s?\d{1,4}\s?[.,]\s?\d{2}(?!\d)-?`;
 const EURO = String.raw`(?:€|EUR|E(?![A-Z]))?`;
-// A label, a price, then sometimes a short VAT code.
-const PRICED = new RegExp(String.raw`^(.*?)\s*(?<![\d.,])(${MONEY})\s*${EURO}(?:\s+[A-Z0-9*]{1,2})?$`, 'i');
+// Up to two short VAT codes after a price, such as "B" or "A T".
+const CODES = String.raw`(?:\s+[A-Z0-9*]{1,2}){0,2}`;
+// A label, a price, then sometimes the VAT codes.
+const PRICED = new RegExp(String.raw`^(.*?)\s*(?<![\d.,])(${MONEY})\s*${EURO}${CODES}$`, 'i');
 // Quantity, label, unit price, total: the Carrefour City layout.
 const COLUMNS = new RegExp(String.raw`^(\d{1,3})\s+(.+?)\s+(${MONEY})\s*${EURO}\s+(${MONEY})\s*${EURO}$`, 'i');
+// Label, unit price, quantity, total: the Lidl layout.
+const UNIT_FIRST = new RegExp(String.raw`^(.+?)\s+(${MONEY})\s*${EURO}\s+(\d{1,3})\s+(${MONEY})\s*${EURO}${CODES}$`, 'i');
 const MULTIPLE = new RegExp(String.raw`^(\d{1,3})\s*[x×*]\s*(${MONEY})\s*${EURO}(?:\s+(.*))?$`, 'i');
 const WEIGHED = new RegExp(String.raw`^(\d{1,3}\s?[.,]\s?\d{1,3})\s*kg\s*[x×*a]\s*(${MONEY})\s*${EURO}\s*(?:/\s*kg)?(?:\s+(.*))?$`, 'i');
 const SECTION = /^(?:[>»›]\s*)+(.+)$/;
@@ -150,6 +154,13 @@ export function parseReceipt(rows: string[]): ParsedReceipt {
     if (columns && Math.abs(number(columns[1]) * number(columns[3]) - number(columns[4])) < 0.015) {
       dropPending();
       items.push({ ...createItem(columns[2], number(columns[4]), section), quantity: number(columns[1]) });
+      continue;
+    }
+
+    const unitFirst = UNIT_FIRST.exec(row);
+    if (unitFirst && Math.abs(number(unitFirst[2]) * number(unitFirst[3]) - number(unitFirst[4])) < 0.015) {
+      dropPending();
+      items.push({ ...createItem(unitFirst[1], number(unitFirst[4]), section), quantity: number(unitFirst[3]) });
       continue;
     }
 
