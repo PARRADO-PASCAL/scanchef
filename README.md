@@ -43,5 +43,7 @@ Pour le régénérer après une modification, télécharge `metro-chef-recipes.j
 
 Dans l'onglet Actions de GitHub, lance « Release APK » et indique un numéro de version. Le workflow teste le code, compile l'APK, crée le tag `v…` et la release qui contient l'APK. Pousser un tag `v1.5.0` a le même effet.
 
+Chaque pull request du dépôt produit aussi une pré-release `pr-<numéro>`. Son APK s'installe à côté de l'appli normale, sous le nom « ScanChef PR <numéro> », avec ses propres données. Elle est supprimée à la fermeture de la pull request.
+
 L'APK est signé avec la clé de débogage du modèle React Native, publique et identique partout. Cela convient à un prototype, pas à une publication sur le Play Store.
 
