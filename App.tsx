@@ -415,26 +415,21 @@ export default function App() {
             )}
             {reading && showAside && (
               <View>
-                <Text style={styles.detail}>Touche une ligne pour l'ajouter à la liste.</Text>
                 {aside.map(({ item, index }) => (
-                  <Pressable
-                    key={index}
-                    accessibilityRole="button"
-                    style={styles.item}
-                    onPress={() => save(index, { ...item, cooking: true })}
-                  >
-                    <Text style={styles.name}>{item.name}</Text>
-                  </Pressable>
+                  <View key={index} style={styles.item}>
+                    <View style={styles.itemText}>
+                      <Text style={styles.name}>{item.name}</Text>
+                    </View>
+                    <AddButton label={item.name} onPress={() => save(index, { ...item, cooking: true })} />
+                  </View>
                 ))}
                 {reading.ignored.map((row, index) => (
-                  <Pressable
-                    key={`${index}-${row}`}
-                    accessibilityRole="button"
-                    style={styles.item}
-                    onPress={() => recover(index)}
-                  >
-                    <Text style={styles.detail}>{row}</Text>
-                  </Pressable>
+                  <View key={`${index}-${row}`} style={styles.item}>
+                    <View style={styles.itemText}>
+                      <Text style={styles.detail}>{row}</Text>
+                    </View>
+                    <AddButton label={row} onPress={() => recover(index)} />
+                  </View>
                 ))}
               </View>
             )}
@@ -545,6 +540,19 @@ export default function App() {
         )}
       </SafeAreaView>
     </SafeAreaProvider>
+  );
+}
+
+function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ajouter ${label}`}
+      style={styles.link}
+      onPress={onPress}
+    >
+      <Text style={styles.linkText}>Ajouter</Text>
+    </Pressable>
   );
 }
 
