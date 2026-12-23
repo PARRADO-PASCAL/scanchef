@@ -38,3 +38,10 @@ Pour le régénérer après une modification, télécharge `metro-chef-recipes.j
 ## Recherche en ligne
 
 `src/online.ts` cherche dans le [livre de cuisine de Wikibooks](https://fr.wikibooks.org/wiki/Livre_de_cuisine) (CC BY-SA 4.0), à la demande de l'utilisateur. Seuls des noms d'ingrédients sont envoyés. Les tests utilisent une page inventée : le format réel reste à vérifier sur téléphone.
+
+## Publier une version
+
+Dans l'onglet Actions de GitHub, lance « Release APK » et indique un numéro de version. Le workflow teste le code, compile l'APK, crée le tag `v…` et la release qui contient l'APK. Pousser un tag `v1.5.0` a le même effet.
+
+L'APK est signé avec la clé de débogage du modèle React Native, publique et identique partout. Cela convient à un prototype, pas à une publication sur le Play Store.
+
