@@ -2,7 +2,7 @@
 
 The app reads a photo of a till receipt, keeps only what can be cooked, then suggests recipes ranked by what was bought. Recipes can be saved as favourites. The receipt is read on the phone: recognition with ML Kit, corrections in a SQLite database. The interface is in French.
 
-Recipes use everything available: the saved shopping lists added together, plus the current one (`src/stock.ts`). Deleting a saved list removes its ingredients.
+Recipes use everything available: the saved shopping lists added together (`src/stock.ts`). The recipes tab stays closed until a list is saved. Deleting a saved list removes its ingredients.
 
 A product the photo missed can be added by hand, or with the "Ajouter" button next to its line in "Voir ce qui est écarté". The app remembers the label and the name, and recognises the same label on later receipts (`src/learn.ts`).
 

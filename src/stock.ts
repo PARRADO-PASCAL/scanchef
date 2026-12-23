@@ -10,16 +10,8 @@ export type StockLine = {
   unknown: number;
 };
 
-type List = { id?: string; items: ReceiptItem[] };
-
-/**
- * Every ingredient available: all the saved lists, plus the current one. A current list that
- * was already saved replaces its saved version, so it is not counted twice.
- */
-export function stockOf(purchases: (List & { id: string })[], current: (List & { savedId?: string }) | null): StockLine[] {
-  const lists: List[] = current
-    ? [...purchases.filter((purchase) => purchase.id !== current.savedId), current]
-    : purchases;
+/** Every ingredient available: all the saved lists added together. */
+export function stockOf(lists: { items: ReceiptItem[] }[]): StockLine[] {
   const found = new Map<string, { totals: Map<Unit, number>; unknown: number }>();
   for (const { quantity, size, cooking, name } of lists.flatMap((list) => list.items)) {
     const id = cooking ? ingredientOf(name) : null;

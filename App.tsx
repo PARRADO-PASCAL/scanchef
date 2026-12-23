@@ -75,7 +75,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const stock = useMemo(() => stockOf(purchases, reading), [purchases, reading]);
+  const stock = useMemo(() => stockOf(purchases), [purchases]);
   const bought = useMemo(() => new Set(stock.map((line) => line.id)), [stock]);
   const atHome = useMemo(() => new Set(home), [home]);
   const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
@@ -391,7 +391,7 @@ export default function App() {
               </View>
             )}
             <Button secondary label="Ajouter un produit manquant" onPress={() => setAdding(true)} disabled={busy} />
-            {bought.size > 0 && (
+            {purchases.length > 0 && bought.size > 0 && (
               <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
             )}
             {reading && <TotalCheck reading={reading} />}
@@ -466,7 +466,12 @@ export default function App() {
             )}
           </ScrollView>
         )}
-        {tab === 'recipes' && (
+        {tab === 'recipes' && purchases.length === 0 && (
+          <Text style={[styles.hint, styles.content]}>
+            Enregistre d'abord une liste de courses pour consulter les recettes.
+          </Text>
+        )}
+        {tab === 'recipes' && purchases.length > 0 && (
           <RecipeList
             header={
               have.size > 0 ? (
@@ -500,7 +505,7 @@ export default function App() {
                   ]
               ),
             ]}
-            empty="Scanne un ticket pour voir les recettes qui utilisent tes achats."
+            empty="Aucune recette n'utilise les ingrédients de tes listes."
             onOpen={setOpened}
           />
         )}
