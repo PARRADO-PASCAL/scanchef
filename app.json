@@ -2,7 +2,7 @@
   "expo": {
     "name": "ScanChef",
     "slug": "scanchef",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.scanchef.prototype"
+      "package": "com.scanchef.prototype",
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,6 +31,15 @@
           "cameraPermission": "ScanChef utilise l'appareil photo pour lire tes tickets.",
           "photosPermission": "ScanChef lit les photos de tickets que tu choisis.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false
+          }
         }
       ]
     ]
