@@ -5,8 +5,8 @@ import { toReceiptRows } from './receiptRows';
 
 const OPTIONS: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
 
-/** Returns the photo's address, or null when the user cancels. */
-export async function pickPhoto(source: 'camera' | 'library'): Promise<string | null> {
+/** Returns the addresses of the photos taken or chosen, none when the user cancels. */
+export async function pickPhotos(source: 'camera' | 'library', several = false): Promise<string[]> {
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
@@ -16,8 +16,13 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<string | 
   const result =
     source === 'camera'
       ? await ImagePicker.launchCameraAsync(OPTIONS)
-      : await ImagePicker.launchImageLibraryAsync(OPTIONS);
-  return result.canceled ? null : result.assets[0].uri;
+      : await ImagePicker.launchImageLibraryAsync({ ...OPTIONS, allowsMultipleSelection: several });
+  return result.canceled ? [] : result.assets.map((asset) => asset.uri);
+}
+
+/** Returns the photo's address, or null when the user cancels. */
+export async function pickPhoto(source: 'camera' | 'library'): Promise<string | null> {
+  return (await pickPhotos(source))[0] ?? null;
 }
 
 export async function readRows(uri: string): Promise<string[]> {

@@ -8,8 +8,13 @@ const FAVOURITES = 'favourites';
 const LAST_RECEIPT = 'last-receipt';
 const AT_HOME = 'at-home';
 const ONLINE = 'online-favourites';
+const PURCHASES = 'purchases';
 
-export type Reading = ParsedReceipt & { rows: string[] };
+/** The list being built. savedId is set once it has been saved as a purchase. */
+export type Reading = ParsedReceipt & { rows: string[]; savedId?: string };
+
+/** A shopping list the user chose to keep: what was bought, and when. */
+export type Purchase = ParsedReceipt & { id: string; date: string };
 
 export function loadFavourites(): string[] {
   return JSON.parse(Storage.getItemSync(FAVOURITES) ?? '[]') as string[];
@@ -43,4 +48,16 @@ export function loadReceipt(): Reading | null {
 
 export function saveReceipt(reading: Reading) {
   Storage.setItemSync(LAST_RECEIPT, JSON.stringify(reading));
+}
+
+export function clearReceipt() {
+  Storage.removeItemSync(LAST_RECEIPT);
+}
+
+export function loadPurchases(): Purchase[] {
+  return JSON.parse(Storage.getItemSync(PURCHASES) ?? '[]') as Purchase[];
+}
+
+export function savePurchases(purchases: Purchase[]) {
+  Storage.setItemSync(PURCHASES, JSON.stringify(purchases));
 }
