@@ -29,11 +29,13 @@ import { RecipeScreen, summary } from './src/RecipeScreen';
 import {
   clearReceipt,
   loadAtHome,
+  loadCooked,
   loadFavourites,
   loadOnlineFavourites,
   loadPurchases,
   loadReceipt,
   saveAtHome,
+  saveCooked,
   saveFavourites,
   saveOnlineFavourites,
   savePurchases,
@@ -41,7 +43,7 @@ import {
   type Purchase,
   type Reading,
 } from './src/storage';
-import { stockOf, type StockLine } from './src/stock';
+import { stockOf, type Cooking, type StockLine, type Used } from './src/stock';
 import { Button, colors } from './src/ui';
 
 const RECIPES = recipeData as Recipe[];
@@ -75,7 +77,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const stock = useMemo(() => stockOf(purchases), [purchases]);
+  const [cooked, setCooked] = useState<Cooking[]>([]);
+
+  const stock = useMemo(() => stockOf(purchases, cooked), [purchases, cooked]);
   const bought = useMemo(() => new Set(stock.map((line) => line.id)), [stock]);
   const atHome = useMemo(() => new Set(home), [home]);
   const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
@@ -163,6 +167,7 @@ export default function App() {
       setHome(loadAtHome());
       setKept(loadOnlineFavourites());
       setPurchases(loadPurchases());
+      setCooked(loadCooked());
       latest.current = loadReceipt();
       setReading(latest.current);
     });
@@ -308,6 +313,18 @@ export default function App() {
       saveFavourites(next);
       saveOnlineFavourites(nextKept);
     });
+  }
+
+  function keepCooked(next: Cooking[]) {
+    store(() => {
+      saveCooked(next);
+      setCooked(next);
+    });
+  }
+
+  function cook(recipeId: string, times: number, used: Used[]) {
+    const now = new Date();
+    keepCooked([...cooked, { id: String(now.getTime()), date: now.toISOString(), recipeId, times, used }]);
   }
 
   function toggleAtHome(need: string) {
@@ -537,6 +554,10 @@ export default function App() {
             onToggleAtHome={toggleAtHome}
             favourite={favourites.includes(opened.id)}
             onToggleFavourite={() => toggleFavourite(opened.id)}
+            stock={stock}
+            history={cooked.filter(({ recipeId }) => recipeId === opened.id)}
+            onCooked={(times, used) => cook(opened.id, times, used)}
+            onUndoCooked={(id) => keepCooked(cooked.filter((meal) => meal.id !== id))}
             onClose={() => setOpened(null)}
           />
         )}

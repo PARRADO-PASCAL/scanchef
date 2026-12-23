@@ -2,6 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import type { ParsedReceipt } from './parseReceipt';
 import type { Recipe } from './recipes';
+import type { Cooking } from './stock';
 
 /** Everything stays on the phone. */
 const FAVOURITES = 'favourites';
@@ -9,6 +10,7 @@ const LAST_RECEIPT = 'last-receipt';
 const AT_HOME = 'at-home';
 const ONLINE = 'online-favourites';
 const PURCHASES = 'purchases';
+const COOKED = 'cooked';
 
 /** The list being built. savedId is set once it has been saved as a purchase. */
 export type Reading = ParsedReceipt & { rows: string[]; savedId?: string };
@@ -60,4 +62,12 @@ export function loadPurchases(): Purchase[] {
 
 export function savePurchases(purchases: Purchase[]) {
   Storage.setItemSync(PURCHASES, JSON.stringify(purchases));
+}
+
+export function loadCooked(): Cooking[] {
+  return JSON.parse(Storage.getItemSync(COOKED) ?? '[]') as Cooking[];
+}
+
+export function saveCooked(cooked: Cooking[]) {
+  Storage.setItemSync(COOKED, JSON.stringify(cooked));
 }

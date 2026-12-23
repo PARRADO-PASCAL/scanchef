@@ -1,7 +1,9 @@
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { CookedPanel } from './CookedPanel';
 import { requirement, type Recipe } from './recipes';
+import type { Cooking, StockLine, Used } from './stock';
 import { Button, colors } from './ui';
 
 type Props = {
@@ -11,6 +13,11 @@ type Props = {
   onToggleAtHome: (need: string) => void;
   favourite: boolean;
   onToggleFavourite: () => void;
+  stock: StockLine[];
+  /** The times this recipe was made. */
+  history: Cooking[];
+  onCooked: (times: number, used: Used[]) => void;
+  onUndoCooked: (id: string) => void;
   onClose: () => void;
 };
 
@@ -63,6 +70,14 @@ export function RecipeScreen(props: Props) {
                 </Text>
               ))}
             </View>
+
+            <CookedPanel
+              recipe={recipe}
+              stock={props.stock}
+              history={props.history}
+              onCooked={props.onCooked}
+              onUndo={props.onUndoCooked}
+            />
 
             {url && (
               <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(url).catch(() => {})}>

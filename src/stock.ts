@@ -10,23 +10,44 @@ export type StockLine = {
   unknown: number;
 };
 
-/** Every ingredient available: all the saved lists added together. */
-export function stockOf(lists: { items: ReceiptItem[] }[]): StockLine[] {
-  const found = new Map<string, { totals: Map<Unit, number>; unknown: number }>();
-  for (const { quantity, size, cooking, name } of lists.flatMap((list) => list.items)) {
-    const id = cooking ? ingredientOf(name) : null;
-    if (!id) continue;
-    const line = found.get(id) ?? { totals: new Map<Unit, number>(), unknown: 0 };
-    if (size) line.totals.set(size.unit, (line.totals.get(size.unit) ?? 0) + quantity * size.amount);
-    else line.unknown += quantity;
+/** 'article' counts the articles whose content is unknown. */
+export type StockUnit = Unit | 'article';
+export type Used = { id: string; unit: StockUnit; amount: number };
+/** A recipe the user made, and what it took out of the stock. */
+export type Cooking = { id: string; date: string; recipeId: string; times: number; used: Used[] };
+
+type List = { items: ReceiptItem[]; date?: string };
+
+/**
+ * Every ingredient available: the saved lists added together, less what was cooked.
+ * Both are replayed in date order, so a recipe never takes from shopping done after it.
+ */
+export function stockOf(lists: List[], cooked: Cooking[] = []): StockLine[] {
+  const found = new Map<string, Map<StockUnit, number>>();
+  const change = (id: string, unit: StockUnit, amount: number) => {
+    const line = found.get(id) ?? new Map<StockUnit, number>();
+    line.set(unit, Math.max(0, Math.round(((line.get(unit) ?? 0) + amount) * 1000) / 1000));
     found.set(id, line);
+  };
+  const events = [
+    ...lists.map((list) => ({ date: list.date ?? '', list, cooking: undefined })),
+    ...cooked.map((cooking) => ({ date: cooking.date, list: undefined, cooking })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+
+  for (const { list, cooking: meal } of events) {
+    for (const { quantity, size, cooking, name } of list?.items ?? []) {
+      const id = cooking ? ingredientOf(name) : null;
+      if (id) change(id, size?.unit ?? 'article', quantity * (size?.amount ?? 1));
+    }
+    for (const { id, unit, amount } of meal?.used ?? []) change(id, unit, -amount);
   }
   return [...found]
-    .map(([id, { totals, unknown }]) => ({
+    .map(([id, amounts]) => ({
       id,
       name: displayName(id),
-      totals: [...totals].map(([unit, amount]) => ({ unit, amount: Math.round(amount * 1000) / 1000 })),
-      unknown,
+      totals: [...amounts].flatMap(([unit, amount]) => (unit !== 'article' && amount > 0 ? [{ unit, amount }] : [])),
+      unknown: amounts.get('article') ?? 0,
     }))
+    .filter(({ totals, unknown }) => totals.length > 0 || unknown > 0)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
