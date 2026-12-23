@@ -18,13 +18,15 @@ test('recognises ingredients, longest name first', () => {
     ['Crème fraîche épaisse', 'creme'],
     ['Eco+ filets de poulet jaune', 'poulet'],
     ['Agar agar', null],
+    ['Cafe decafeine moulu', 'cafe'],
+    ['Café soluble', 'cafe'],
   ];
   for (const [text, expected] of cases) assert.equal(ingredientOf(text), expected, text);
 });
 
 test('leaves out what is not used in a recipe', () => {
   for (const product of [
-    'Suchard rocher noir', 'Muscat frontignan p cho', 'Cafe decafeine moulu', 'Pizza poulet',
+    'Suchard rocher noir', 'Muscat frontignan p cho', 'Pizza poulet',
     'Biscuit beurre', 'Lait corps amande', 'Liq vaisselle citron', 'Croquettes chat saumon',
     'Pur jus orange', 'Twix', 'Compote pomme',
   ]) {
