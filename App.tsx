@@ -1,14 +1,16 @@
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   SectionList,
   Share,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -17,20 +19,25 @@ import recipeData from './data/recipes.json';
 import { applyCorrections, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
+import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
 import { createItem, formatSize, parseReceipt, type ReceiptItem } from './src/parseReceipt';
-import { describe, pickPhoto, readRows } from './src/readPhoto';
+import { describe, pickPhotos, readRows } from './src/readPhoto';
 import { compare, suggest, type Recipe, type Suggestion } from './src/recipes';
 import { RecipeScreen, summary } from './src/RecipeScreen';
 import {
+  clearReceipt,
   loadAtHome,
   loadFavourites,
   loadOnlineFavourites,
+  loadPurchases,
   loadReceipt,
   saveAtHome,
   saveFavourites,
   saveOnlineFavourites,
+  savePurchases,
   saveReceipt,
+  type Purchase,
   type Reading,
 } from './src/storage';
 import { Button, colors } from './src/ui';
@@ -49,6 +56,10 @@ const euros = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
 export default function App() {
   const [tab, setTab] = useState<Tab>('shopping');
   const [reading, setReading] = useState<Reading | null>(null);
+  // The latest list, for photos that finish reading after the screen has moved on.
+  const latest = useRef<Reading | null>(null);
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
   const [online, setOnline] = useState<Recipe[] | null>(null);
   const [kept, setKept] = useState<Recipe[]>([]);
@@ -108,26 +119,42 @@ export default function App() {
   }
 
   const update = useCallback((next: Reading) => {
+    latest.current = next;
     setReading(next);
     store(() => saveReceipt(next));
   }, []);
 
+  /** Reads photos one after the other and adds what they say to the current list. */
   const read = useCallback(
-    async (uri: string) => {
+    async (uris: string[]) => {
       setShowAside(false);
       setOnline(null);
       setOnlineError(null);
       setMessage(null);
+      setNotice(null);
       setBusy(true);
-      try {
-        const rows = await readRows(uri);
-        const parsed = parseReceipt(rows);
-        update({ ...parsed, items: applyCorrections(parsed.items), rows });
-      } catch (error) {
-        setMessage(`Lecture impossible : ${describe(error)}`);
-      } finally {
-        setBusy(false);
+      let lines = latest.current;
+      let duplicates = 0;
+      const failures: string[] = [];
+      for (const uri of uris) {
+        try {
+          const rows = await readRows(uri);
+          const parsed = parseReceipt(rows);
+          const merged = mergeLines(lines, { ...parsed, items: applyCorrections(parsed.items), rows });
+          lines = { ...merged.lines, savedId: lines?.savedId };
+          duplicates += merged.duplicates;
+        } catch (error) {
+          failures.push(describe(error));
+        }
       }
+      if (lines && lines !== latest.current) update(lines);
+      const notes = [
+        failures.length > 0 && `Lecture impossible : ${failures[0]}`,
+        duplicates > 0 &&
+          `${duplicates} ligne${duplicates > 1 ? 's' : ''} déjà lue${duplicates > 1 ? 's' : ''} sur une photo précédente, comptée${duplicates > 1 ? 's' : ''} une seule fois. Corrige la quantité si c'est une erreur.`,
+      ].filter(Boolean);
+      if (notes.length > 0) setMessage(notes.join(' '));
+      setBusy(false);
     },
     [update]
   );
@@ -137,23 +164,101 @@ export default function App() {
       setFavourites(loadFavourites());
       setHome(loadAtHome());
       setKept(loadOnlineFavourites());
-      setReading(loadReceipt());
+      setPurchases(loadPurchases());
+      latest.current = loadReceipt();
+      setReading(latest.current);
     });
     // Android may kill the app while the camera is open; recover the photo on restart.
     ImagePicker.getPendingResultAsync()
       .then((pending) => {
-        if (pending && 'assets' in pending && pending.assets?.[0]) read(pending.assets[0].uri);
+        if (pending && 'assets' in pending && pending.assets?.length) {
+          read(pending.assets.map((asset) => asset.uri));
+        }
       })
       .catch((error) => setMessage(`Photo perdue : ${describe(error)}`));
   }, [read]);
 
   async function pick(source: 'camera' | 'library') {
     try {
-      const uri = await pickPhoto(source);
-      if (uri) await read(uri);
+      const uris = await pickPhotos(source, true);
+      if (uris.length > 0) await read(uris);
     } catch (error) {
       setMessage(`Photo impossible : ${describe(error)}`);
     }
+  }
+
+  /** Asks before throwing away a list that was not saved. */
+  function confirmDiscard(title: string, action: () => void) {
+    if (!reading || reading.savedId || reading.items.length === 0) return action();
+    Alert.alert(title, 'La liste en cours n\'est pas enregistrée.', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Continuer', style: 'destructive', onPress: action },
+    ]);
+  }
+
+  function startOver() {
+    confirmDiscard('Nouvelle liste', () => {
+      latest.current = null;
+      setReading(null);
+      setEditing(null);
+      setShowAside(false);
+      setOnline(null);
+      setMessage(null);
+      setNotice(null);
+      store(clearReceipt);
+    });
+  }
+
+  function setQuantity(index: number, quantity: number) {
+    if (!reading) return;
+    update({ ...reading, items: reading.items.map((old, i) => (i === index ? { ...old, quantity } : old)) });
+  }
+
+  /** Keeps the list as a purchase; saving again updates the same purchase. */
+  function saveList() {
+    if (!reading || reading.items.length === 0) return;
+    const id = reading.savedId ?? String(Date.now());
+    const earlier = purchases.find((purchase) => purchase.id === id);
+    const { items, ignored, discounts, total } = reading;
+    const purchase: Purchase = { id, date: earlier?.date ?? new Date().toISOString(), items, ignored, discounts, total };
+    const next = earlier ? purchases.map((p) => (p.id === id ? purchase : p)) : [purchase, ...purchases];
+    store(() => {
+      savePurchases(next);
+      setPurchases(next);
+      update({ ...reading, savedId: id });
+      setNotice(
+        `${earlier ? 'Liste mise à jour' : 'Liste enregistrée'} : ${items.length} produit${items.length > 1 ? 's' : ''}.`
+      );
+    });
+  }
+
+  function reopen(purchase: Purchase) {
+    confirmDiscard('Rouvrir cette liste', () => {
+      const { id, items, ignored, discounts, total } = purchase;
+      update({ items, ignored, discounts, total, rows: [], savedId: id });
+      setShowAside(false);
+      setOnline(null);
+      setMessage(null);
+      setNotice(null);
+    });
+  }
+
+  function deletePurchase(purchase: Purchase) {
+    Alert.alert('Supprimer cette liste ?', formatDate(purchase.date), [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer',
+        style: 'destructive',
+        onPress: () => {
+          const next = purchases.filter((p) => p.id !== purchase.id);
+          store(() => {
+            savePurchases(next);
+            setPurchases(next);
+            if (reading?.savedId === purchase.id) update({ ...reading, savedId: undefined });
+          });
+        },
+      },
+    ]);
   }
 
   function save(index: number, item: ReceiptItem) {
@@ -231,13 +336,23 @@ export default function App() {
         {tab === 'shopping' && (
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.actions}>
-              <Button label="Photographier" onPress={() => pick('camera')} disabled={busy} />
-              <Button label="Choisir une photo" onPress={() => pick('library')} disabled={busy} />
+              <Button
+                label={reading ? 'Ajouter une photo' : 'Photographier'}
+                onPress={() => pick('camera')}
+                disabled={busy}
+              />
+              <Button
+                label={reading ? 'Ajouter depuis la galerie' : 'Choisir des photos'}
+                onPress={() => pick('library')}
+                disabled={busy}
+              />
             </View>
             {busy && <ActivityIndicator size="large" />}
+            {notice && <Text style={styles.owned}>{notice}</Text>}
             {!reading && !busy && (
               <Text style={styles.hint}>
-                Pose le ticket à plat, bien éclairé, et cadre-le en entier.
+                Pose le ticket à plat, bien éclairé, et cadre-le en entier. Un long ticket peut se lire en
+                plusieurs photos : les lignes qui se chevauchent ne sont comptées qu'une fois.
               </Text>
             )}
             {reading && cooking.length === 0 && (
@@ -258,6 +373,7 @@ export default function App() {
                     <View style={styles.itemText}>
                       <Text style={styles.name}>{item.name}</Text>
                       <Text style={[styles.detail, !item.size && styles.missing]}>{contentOf(item)}</Text>
+                      <QuantityField value={item.quantity} onChange={(next) => setQuantity(index, next)} />
                       {!ingredientOf(item.name) && (
                         <Text style={styles.missing}>Inconnu des recettes, touche pour préciser le nom</Text>
                       )}
@@ -271,6 +387,13 @@ export default function App() {
               <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
             )}
             {reading && <TotalCheck reading={reading} />}
+            {reading && reading.items.length > 0 && (
+              <Button
+                label={reading.savedId ? 'Mettre à jour ma liste de courses' : 'Enregistrer ma liste de courses'}
+                onPress={saveList}
+                disabled={busy}
+              />
+            )}
             {reading && asideCount > 0 && (
               <Button
                 secondary
@@ -313,6 +436,30 @@ export default function App() {
                   );
                 }}
               />
+            )}
+            {reading && <Button secondary label="Nouvelle liste" onPress={startOver} disabled={busy} />}
+            {purchases.length > 0 && (
+              <View>
+                <Text style={styles.section}>Courses enregistrées ({purchases.length})</Text>
+                {purchases.map((purchase) => (
+                  <View key={purchase.id} style={styles.item}>
+                    <View style={styles.itemText}>
+                      <Text style={styles.name}>{formatDate(purchase.date)}</Text>
+                      <Text style={styles.detail}>
+                        {purchase.items.length} produit{purchase.items.length > 1 ? 's' : ''}
+                        {purchase.total !== null ? ` · ${euros(purchase.total)}` : ''}
+                        {reading?.savedId === purchase.id ? ' · ouverte' : ''}
+                      </Text>
+                    </View>
+                    <Pressable accessibilityRole="button" style={styles.link} onPress={() => reopen(purchase)}>
+                      <Text style={styles.linkText}>Rouvrir</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" style={styles.link} onPress={() => deletePurchase(purchase)}>
+                      <Text style={[styles.linkText, styles.missing]}>Supprimer</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
             )}
           </ScrollView>
         )}
@@ -431,6 +578,62 @@ function describeMissing(missing: string[]) {
   return `Il manque : ${shown}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`;
 }
 
+const formatDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
+const showNumber = (value: number) => String(value).replace('.', ',');
+
+/** The number bought, with - and + for the usual case and a field for any other value. */
+function QuantityField({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState(showNumber(value));
+  useEffect(() => setText(showNumber(value)), [value]);
+
+  function commit() {
+    const next = Number(text.replace(',', '.'));
+    if (Number.isFinite(next) && next > 0) {
+      if (next !== value) onChange(next);
+      else setText(showNumber(value));
+    } else {
+      setText(showNumber(value));
+    }
+  }
+
+  function step(by: number) {
+    const next = Math.round((value + by) * 1000) / 1000;
+    if (next > 0) onChange(next);
+  }
+
+  return (
+    <View style={styles.quantity}>
+      <Text style={styles.detail}>Quantité</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Une de moins"
+        style={styles.step}
+        onPress={() => step(-1)}
+      >
+        <Text style={styles.stepText}>−</Text>
+      </Pressable>
+      <TextInput
+        accessibilityLabel="Quantité achetée"
+        style={styles.quantityInput}
+        value={text}
+        onChangeText={setText}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        keyboardType="decimal-pad"
+        selectTextOnFocus
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Une de plus"
+        style={styles.step}
+        onPress={() => step(1)}
+      >
+        <Text style={styles.stepText}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function contentOf({ quantity, size }: ReceiptItem) {
   const count = quantity === 1 ? '' : `${String(quantity).replace('.', ',')} × `;
   return size ? count + formatSize(size) : `${count}Poids inconnu, touche pour l'ajouter`;
@@ -476,4 +679,26 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, color: colors.muted },
   owned: { fontSize: 14, fontWeight: '600', color: colors.green },
   missing: { fontSize: 14, color: colors.alert },
+  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  linkText: { fontSize: 14, fontWeight: '600', color: colors.green },
+  quantity: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 6 },
+  step: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: colors.pale,
+  },
+  stepText: { fontSize: 22, fontWeight: '700', color: colors.green },
+  quantityInput: {
+    minWidth: 64,
+    height: 44,
+    textAlign: 'center',
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 8,
+    fontSize: 16,
+    color: colors.ink,
+  },
 });

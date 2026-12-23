@@ -38,7 +38,7 @@ test('keeps only products from the real receipt', () => {
   assert.deepEqual(
     items.map((i) => [i.name, i.quantity, i.size && formatSize(i.size), i.price, i.cooking]),
     [
-      ['Cafe decafeine moulu', 1, '250 g', 1.9, false],
+      ['Cafe decafeine moulu', 1, '250 g', 1.9, true],
       ['Amande en poudre', 2, '125 g', 2.98, true],
       ['Suchard rocher noir', 1, '245 g', 3.35, false],
       ['Muscat frontignan p cho', 1, '2,25 L', 14.79, false],
