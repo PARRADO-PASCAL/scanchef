@@ -221,7 +221,10 @@ export function findSizes(text: string): Size[] {
 export function sizesOnPackage(rows: string[]): Size[] {
   const found = new Map<string, Size>();
   for (const row of rows) {
-    const text = plain(row).replace(/(POUR|PAR|\/)\s*100\s?(G|ML)\b/g, ' ');
+    const text = plain(row)
+      .replace(/(POUR|PAR|\/)\s*100\s?(G|ML)\b/g, ' ')
+      // The "estimated quantity" mark (℮) printed after the weight is often read as a glued "e".
+      .replace(/(\d\s?(?:KG|G|CL|ML|L))\s?[E℮](?![A-Z0-9])/g, '$1');
     for (const size of findSizes(text)) {
       // Below 20 g it is almost always a nutrient, not the net weight.
       if (size.amount >= 20) found.set(`${size.amount}${size.unit}`, size);

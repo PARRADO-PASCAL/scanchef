@@ -41,6 +41,7 @@ import {
   type Purchase,
   type Reading,
 } from './src/storage';
+import { stockOf, type StockLine } from './src/stock';
 import { Button, colors } from './src/ui';
 
 const RECIPES = recipeData as Recipe[];
@@ -74,13 +75,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const bought = useMemo(
-    () =>
-      new Set(
-        (reading?.items ?? []).flatMap((item) => (item.cooking && ingredientOf(item.name)) || [])
-      ),
-    [reading]
-  );
+  const stock = useMemo(() => stockOf(purchases), [purchases]);
+  const bought = useMemo(() => new Set(stock.map((line) => line.id)), [stock]);
   const atHome = useMemo(() => new Set(home), [home]);
   const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
   const { ready, incomplete } = useMemo(() => suggest(RECIPES, have), [have]);
@@ -395,7 +391,7 @@ export default function App() {
               </View>
             )}
             <Button secondary label="Ajouter un produit manquant" onPress={() => setAdding(true)} disabled={busy} />
-            {bought.size > 0 && (
+            {purchases.length > 0 && bought.size > 0 && (
               <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
             )}
             {reading && <TotalCheck reading={reading} />}
@@ -470,11 +466,17 @@ export default function App() {
             )}
           </ScrollView>
         )}
-        {tab === 'recipes' && (
+        {tab === 'recipes' && purchases.length === 0 && (
+          <Text style={[styles.hint, styles.content]}>
+            Enregistre d'abord une liste de courses pour consulter les recettes.
+          </Text>
+        )}
+        {tab === 'recipes' && purchases.length > 0 && (
           <RecipeList
             header={
               have.size > 0 ? (
                 <View style={styles.header}>
+                  <StockList stock={stock} />
                   <Button label="Chercher en ligne" onPress={search} disabled={searching} />
                   <Text style={styles.detail}>
                     Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
@@ -503,7 +505,7 @@ export default function App() {
                   ]
               ),
             ]}
-            empty="Scanne un ticket pour voir les recettes qui utilisent tes achats."
+            empty="Aucune recette n'utilise les ingrédients de tes listes."
             onOpen={setOpened}
           />
         )}
@@ -553,6 +555,32 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
     >
       <Text style={styles.linkText}>Ajouter</Text>
     </Pressable>
+  );
+}
+
+/** What the lists add up to, folded until asked for. */
+function StockList({ stock }: { stock: StockLine[] }) {
+  const [shown, setShown] = useState(false);
+  if (stock.length === 0) return null;
+  return (
+    <View style={styles.header}>
+      <Button
+        secondary
+        label={`${shown ? 'Masquer' : 'Voir'} mes ingrédients (${stock.length})`}
+        onPress={() => setShown(!shown)}
+      />
+      {shown &&
+        stock.map(({ id, name, totals, unknown }) => (
+          <View key={id} style={styles.item}>
+            <Text style={[styles.name, styles.itemText]}>{name}</Text>
+            <Text style={styles.detail}>
+              {[...totals.map(formatSize), unknown > 0 && `${showNumber(unknown)} sans poids`]
+                .filter(Boolean)
+                .join(' + ')}
+            </Text>
+          </View>
+        ))}
+    </View>
   );
 }
 
