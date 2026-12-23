@@ -1,3 +1,5 @@
+import { cookingIngredientOf } from './ingredients.ts';
+
 export type Unit = 'g' | 'ml' | 'piece';
 /** Content of one package. */
 export type Size = { amount: number; unit: Unit };
@@ -11,8 +13,8 @@ export type ReceiptItem = {
   size: Size | null;
   /** Weighed at the till: the size belongs to this purchase, not to the product. */
   weighed: boolean;
-  /** Useful for cooking, as opposed to cleaning products and the like. */
-  food: boolean;
+  /** Can go into a recipe. The rest is set aside. */
+  cooking: boolean;
   /** Total paid for the line. */
   price: number;
 };
@@ -175,13 +177,15 @@ export function parseReceipt(rows: string[]): ParsedReceipt {
 
 export function createItem(rawLabel: string, price: number, section = ''): ReceiptItem {
   const label = plain(rawLabel).replace(/\s+\.\s+/g, '.').replace(/\s+/g, ' ');
+  const name = readableName(label);
   return {
     label,
-    name: readableName(label),
+    name,
     quantity: 1,
     size: findSizes(label)[0] ?? packCount(label),
     weighed: false,
-    food: !NON_FOOD_SECTION.test(section) && !NON_FOOD_LABEL.test(label),
+    cooking:
+      !NON_FOOD_SECTION.test(section) && !NON_FOOD_LABEL.test(label) && cookingIngredientOf(name) !== null,
     price,
   };
 }

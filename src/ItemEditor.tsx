@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { cookingIngredientOf, ingredientOf } from './ingredients';
 import { formatSize, sizesOnPackage, type ReceiptItem, type Size, type Unit } from './parseReceipt';
 import { describe, pickPhoto, readRows } from './readPhoto';
 import { Button, colors } from './ui';
@@ -35,10 +36,15 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
   const [quantity, setQuantity] = useState(String(item.quantity));
   const [amount, setAmount] = useState(item.size ? String(item.size.amount) : '');
   const [unit, setUnit] = useState<Unit>(item.size?.unit ?? 'g');
-  const [food, setFood] = useState(item.food);
+  const [cooking, setCooking] = useState(item.cooking);
   const [found, setFound] = useState<Size[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  function rename(text: string) {
+    setName(text);
+    if (cookingIngredientOf(text)) setCooking(true);
+  }
 
   function use(size: Size) {
     setAmount(String(size.amount));
@@ -77,7 +83,7 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
       name: name.trim(),
       quantity: count,
       size: amount.trim() ? { amount: value, unit } : null,
-      food,
+      cooking,
     });
   }
 
@@ -90,7 +96,12 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
               <Text style={styles.label}>Sur le ticket : {item.label}</Text>
 
               <Text style={styles.label}>Produit</Text>
-              <TextInput style={styles.input} value={name} onChangeText={setName} />
+              <TextInput style={styles.input} value={name} onChangeText={rename} />
+              {cooking && !ingredientOf(name) && (
+                <Text style={styles.message}>
+                  Aucune recette ne connaît ce produit. Écris l'ingrédient simplement, par exemple « tomate ».
+                </Text>
+              )}
 
               <Text style={styles.label}>Quantité achetée</Text>
               <TextInput
@@ -135,8 +146,8 @@ export function ItemEditor({ item, onSave, onRemove, onClose }: Props) {
               {message && <Text style={styles.message}>{message}</Text>}
 
               <View style={[styles.row, styles.between]}>
-                <Text style={styles.text}>Utilisable en cuisine</Text>
-                <Switch value={food} onValueChange={setFood} trackColor={{ true: colors.green }} />
+                <Text style={styles.text}>Utiliser dans les recettes</Text>
+                <Switch value={cooking} onValueChange={setCooking} trackColor={{ true: colors.green }} />
               </View>
 
               <Button label="Enregistrer" onPress={save} disabled={busy} />

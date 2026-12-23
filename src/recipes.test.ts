@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { cookingIngredientOf, ingredientOf } from './ingredients.ts';
+import { suggest, type Recipe } from './recipes.ts';
+
+const recipes = JSON.parse(
+  readFileSync(new URL('../data/recipes.json', import.meta.url), 'utf8')
+) as Recipe[];
+
+test('recognises ingredients, longest name first', () => {
+  const cases: [string, string | null][] = [
+    ['Pomme de terre agata', 'pomme de terre'],
+    ['Pommes golden', 'pomme'],
+    ["Jaunes d'œufs", 'oeuf'],
+    ["2 cuil. d'huile d'olive", 'huile'],
+    ['Lait de coco', 'noix de coco'],
+    ['Crème fraîche épaisse', 'creme'],
+    ['Eco+ filets de poulet jaune', 'poulet'],
+    ['Agar agar', null],
+  ];
+  for (const [text, expected] of cases) assert.equal(ingredientOf(text), expected, text);
+});
+
+test('leaves out what is not used in a recipe', () => {
+  for (const product of [
+    'Suchard rocher noir', 'Muscat frontignan p cho', 'Cafe decafeine moulu', 'Pizza poulet',
+    'Biscuit beurre', 'Lait corps amande', 'Liq vaisselle citron', 'Croquettes chat saumon',
+    'Pur jus orange', 'Twix', 'Compote pomme',
+  ]) {
+    assert.equal(cookingIngredientOf(product), null, product);
+  }
+});
+
+test('ranks recipes by what was bought', () => {
+  const found = suggest(recipes, new Set(['pates', 'lardon', 'oeuf', 'parmesan']));
+  assert.equal(found[0].recipe.title, 'Pâtes à la carbonara');
+  assert.deepEqual([found[0].owned, found[0].needed], [4, 4]);
+  assert.ok(found.every((s) => s.owned > 0));
+  assert.deepEqual(suggest(recipes, new Set()), []);
+});
+
+test('recipe data is complete', () => {
+  assert.equal(new Set(recipes.map((r) => r.id)).size, recipes.length);
+  for (const r of recipes) {
+    assert.ok(r.title && r.ingredients.length > 0 && r.steps.length > 0, r.id);
+    // METRO recipes must keep the link required for attribution.
+    assert.ok(r.id.startsWith('MAISON') || r.url, r.id);
+  }
+});

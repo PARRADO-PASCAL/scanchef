@@ -36,12 +36,12 @@ const receipt = [
 test('keeps only products from the real receipt', () => {
   const { items, ignored } = parseReceipt(receipt);
   assert.deepEqual(
-    items.map((i) => [i.name, i.quantity, i.size && formatSize(i.size), i.price, i.food]),
+    items.map((i) => [i.name, i.quantity, i.size && formatSize(i.size), i.price, i.cooking]),
     [
-      ['Cafe decafeine moulu', 1, '250 g', 1.9, true],
+      ['Cafe decafeine moulu', 1, '250 g', 1.9, false],
       ['Amande en poudre', 2, '125 g', 2.98, true],
-      ['Suchard rocher noir', 1, '245 g', 3.35, true],
-      ['Muscat frontignan p cho', 1, '2,25 L', 14.79, true],
+      ['Suchard rocher noir', 1, '245 g', 3.35, false],
+      ['Muscat frontignan p cho', 1, '2,25 L', 14.79, false],
       ['Mimosa ph ro', 1, '24 pièces', 4.21, false],
       ['Ushuaia deo bille vanille', 2, null, 4.92, false],
       ['Adhesive adherence maxpoli', 2, null, 9.6, false],

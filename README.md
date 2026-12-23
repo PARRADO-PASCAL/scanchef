@@ -1,6 +1,6 @@
 # ScanChef
 
-L'appli lit un ticket de caisse en photo, n'en garde que les produits, puis affiche leur quantité et leur poids. Tout se passe sur le téléphone : la lecture avec ML Kit, et les corrections dans une base SQLite.
+L'appli lit un ticket de caisse en photo, n'en garde que ce qui sert à cuisiner, puis propose des recettes classées selon ces achats. Les recettes peuvent être gardées en favoris. Tout se passe sur le téléphone : la lecture avec ML Kit, et les corrections dans une base SQLite.
 
 Quand un poids manque, on peut le saisir ou photographier l'emballage. Une correction vaut aussi pour les tickets suivants.
 
@@ -21,3 +21,16 @@ La variante `release` fonctionne ensuite sans ordinateur. Pour développer avec 
 - `src/receiptRows.ts` remet chaque prix en face de son produit et corrige l'inclinaison de la photo.
 - `src/parseReceipt.ts` reconnaît les produits et écarte TVA, totaux et paiement.
 - `src/chains.test.ts` contient des extraits de vrais tickets, par enseigne. Pour une nouvelle enseigne, ajoute un cas ici.
+- `src/ingredients.ts` liste les ingrédients connus. Il sert à trier les achats et à les comparer aux recettes.
+- `src/recipes.ts` classe les recettes.
+
+## Recettes
+
+`data/recipes.json` est généré, ne le modifie pas à la main. Il réunit :
+
+- 30 recettes simples écrites pour ScanChef, dans `data/recettes-maison.txt` ;
+- 369 recettes de METRO France (metro.fr), issues du [jeu de données publié sur data.gouv.fr](https://www.data.gouv.fr/datasets/recettes-de-chefs-pour-professionnels), sans les cocktails. La page indique la licence CC BY 4.0 dans sa description et la Licence Ouverte 2.0 dans sa fiche. Les deux demandent de citer la source, ce que fait l'appli sous chaque recette.
+
+Pour le régénérer après une modification, télécharge `metro-chef-recipes.json` depuis cette page, puis :
+
+    node scripts/build-recipes.ts metro-chef-recipes.json
