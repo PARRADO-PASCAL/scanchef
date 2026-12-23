@@ -6,6 +6,11 @@ import { ingredientOf, STAPLES, displayName } from './ingredients.ts';
 import type { Recipe } from './recipes.ts';
 
 const API = 'https://fr.wikibooks.org/w/api.php';
+/**
+ * Wikimedia answers 403 to a library's default agent (okhttp on Android), and asks for
+ * a way to reach the author. https://w.wiki/4wJS
+ */
+const USER_AGENT = 'ScanChef/1.4 (https://github.com/PARRADO-PASCAL/scanchef)';
 /** One request per ingredient, so only a few. */
 const MAX_SEARCHES = 3;
 
@@ -104,7 +109,7 @@ export async function searchOnline(
   const found = new Map<string, Recipe>();
   for (const ingredient of wanted.slice(0, MAX_SEARCHES)) {
     const response = await get(searchUrl(ingredient), {
-      headers: { 'Api-User-Agent': 'ScanChef/1.4 (recipe app prototype)' },
+      headers: { 'User-Agent': USER_AGENT, 'Api-User-Agent': USER_AGENT },
     });
     if (response.status === 429) throw new Error('Wikibooks reçoit trop de demandes, réessaie dans une minute');
     if (!response.ok) throw new Error(`Wikibooks a répondu ${response.status}`);
