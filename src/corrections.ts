@@ -1,11 +1,15 @@
 import Storage from 'expo-sqlite/kv-store';
 
-import type { ReceiptItem, Size } from './parseReceipt';
+import { withCorrection, type Correction } from './learn';
+import type { ReceiptItem } from './parseReceipt';
 
-/** What the user taught us about a receipt label. Kept on the phone. */
-type Correction = { name: string; cooking?: boolean; size?: Size | null };
-
+/** What the user taught us about receipt labels. Kept on the phone. */
 const key = (label: string) => `correction:${label}`;
+
+export function lookup(label: string): Correction | null {
+  const saved = Storage.getItemSync(key(label));
+  return saved ? (JSON.parse(saved) as Correction) : null;
+}
 
 export function remember(item: ReceiptItem) {
   const correction: Correction = { name: item.name, cooking: item.cooking };
@@ -14,11 +18,11 @@ export function remember(item: ReceiptItem) {
   Storage.setItemSync(key(item.label), JSON.stringify(correction));
 }
 
+/** A product the user removes must not come back by itself on the next receipt. */
+export function forget(label: string) {
+  Storage.removeItemSync(key(label));
+}
+
 export function applyCorrections(items: ReceiptItem[]): ReceiptItem[] {
-  return items.map((item) => {
-    const saved = Storage.getItemSync(key(item.label));
-    if (!saved) return item;
-    const { name, cooking = item.cooking, size } = JSON.parse(saved) as Correction;
-    return { ...item, name, cooking, size: item.weighed ? item.size : (size ?? item.size) };
-  });
+  return items.map((item) => withCorrection(item, lookup(item.label)));
 }

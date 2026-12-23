@@ -16,9 +16,10 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import recipeData from './data/recipes.json';
-import { applyCorrections, remember } from './src/corrections';
+import { applyCorrections, forget, lookup, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
+import { itemFromRow, rescueLearned } from './src/learn';
 import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
 import { createItem, formatSize, parseReceipt, type ReceiptItem } from './src/parseReceipt';
@@ -67,6 +68,7 @@ export default function App() {
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [home, setHome] = useState<string[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState<Recipe | null>(null);
   const [showAside, setShowAside] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -139,7 +141,7 @@ export default function App() {
       for (const uri of uris) {
         try {
           const rows = await readRows(uri);
-          const parsed = parseReceipt(rows);
+          const parsed = rescueLearned(parseReceipt(rows), lookup);
           const merged = mergeLines(lines, { ...parsed, items: applyCorrections(parsed.items), rows });
           lines = { ...merged.lines, savedId: lines?.savedId };
           duplicates += merged.duplicates;
@@ -271,6 +273,7 @@ export default function App() {
   function remove(index: number) {
     if (!reading) return;
     setEditing(null);
+    store(() => forget(reading.items[index].label));
     update({
       ...reading,
       items: reading.items.filter((_, i) => i !== index),
@@ -281,13 +284,21 @@ export default function App() {
   /** Turns an ignored line into a product and opens it for editing. */
   function recover(index: number) {
     if (!reading) return;
-    const [item] = applyCorrections([createItem(reading.ignored[index], 0)]);
+    const [item] = applyCorrections([itemFromRow(reading.ignored[index])]);
     update({
       ...reading,
       items: [...reading.items, { ...item, cooking: true }],
       ignored: reading.ignored.filter((_, i) => i !== index),
     });
     setEditing(reading.items.length);
+  }
+
+  /** Adds a product the photo did not give, and learns it for the next receipts. */
+  function add(item: ReceiptItem) {
+    setAdding(false);
+    const list = reading ?? { items: [], ignored: [], discounts: 0, total: null, rows: [] };
+    update({ ...list, items: [...list.items, item] });
+    store(() => remember(item));
   }
 
   function toggleFavourite(id: string) {
@@ -383,6 +394,7 @@ export default function App() {
                 ))}
               </View>
             )}
+            <Button secondary label="Ajouter un produit manquant" onPress={() => setAdding(true)} disabled={busy} />
             {bought.size > 0 && (
               <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
             )}
@@ -516,6 +528,9 @@ export default function App() {
             onRemove={() => remove(editing)}
             onClose={() => setEditing(null)}
           />
+        )}
+        {adding && (
+          <ItemEditor item={createItem('', 0)} isNew onSave={add} onClose={() => setAdding(false)} />
         )}
         {opened && (
           <RecipeScreen
