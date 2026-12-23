@@ -28,7 +28,7 @@ const INGREDIENTS: Record<string, string[]> = {
   crevette: ['crev', 'gambas', 'langoustine'], moule: [], 'saint-jacques': ['saint jacques', 'st jacques', 'noix de saint jacques'], calamar: ['encornet', 'poulpe', 'seiche'], crabe: ['tourteau', 'homard', 'araignee'],
   // Dairy and eggs
   oeuf: ["jaune d'oeuf", "blanc d'oeuf", "d'oeuf"], lait: ['lt'], beurre: ['beur', 'bre'], creme: ['crm', 'crme', 'creme fraiche', 'creme liquide', 'creme fleurette'], yaourt: ['yt', 'yrt', 'yao', 'skyr'],
-  'fromage blanc': ['petit suisse', 'faisselle', 'fromage blc'], emmental: ['emm', 'gruyere', 'comte', 'fromage rape', 'from rape', 'beaufort', 'cantal', 'cheddar', 'gouda', 'mimolette', 'abondance'],
+  'fromage blanc': ['petit suisse', 'faisselle', 'fromage blc'], emmental: ['emm', 'gruyere', 'comte', 'fromage rape', 'from rape', 'beaufort', 'cantal', 'cheddar', 'gouda', 'mimolette', 'abondance', 'morbier'],
   mozzarella: ['mozza', 'mozarella', 'burrata', 'burratina'], parmesan: ['parmigiano', 'grana', 'pecorino'], chevre: ['buche de chevre'], feta: [], mascarpone: [], ricotta: [],
   roquefort: ['bleu', 'gorgonzola', "fourme d'ambert"], reblochon: ['rebl'], raclette: [], camembert: ['camemb', 'brie', 'coulommiers'], 'fromage frais': ['cream cheese', 'philadelphia', 'st moret', 'boursin'],
   // Cupboard

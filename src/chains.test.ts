@@ -113,6 +113,29 @@ const cases: Case[] = [
     total: 10.89,
   },
   {
+    chain: 'Lidl (unit price, quantity, total)',
+    source: 'photo of a 2026 receipt',
+    rows: [
+      'Pain aux noix   1,99   1   1,99 A T',
+      'Réduction Lidl Plus   -1,99',
+      'Oeufs sol x12   2,78   1   2,78 A T',
+      'Noix de Macadamia   3,23   4   12,92 A T',
+      'Courgette vrac   1,55 A T',
+      '0,778 kg x 1,99   EUR/kg',
+      'Pomme de terre 1,5kg   3,99   1   3,99 A T',
+      'A payer   21,24',
+    ],
+    items: [
+      ['Pain aux noix', 1, null, 1.99],
+      ['Œufs sol', 1, '12 pièces', 2.78],
+      ['Noix de macadamia', 4, null, 12.92],
+      ['Courgette vrac', 1, '778 g', 1.55],
+      ['Pomme de terre', 1, '1,5 kg', 3.99],
+    ],
+    total: 21.24,
+    discounts: 1.99,
+  },
+  {
     chain: 'Auchan',
     source: blog + '2010/03/mercredi3fevrier201017h52.html',
     rows: [
