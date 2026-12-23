@@ -1,6 +1,8 @@
-# ScanChef : étape 1, lecture de tickets
+# ScanChef
 
-L'appli photographie un ticket (ou ouvre une photo existante) et affiche le texte reconnu, ligne par ligne. La reconnaissance se fait sur le téléphone avec ML Kit.
+L'appli lit un ticket de caisse en photo, n'en garde que les produits, puis affiche leur quantité et leur poids. Tout se passe sur le téléphone : la lecture avec ML Kit, et les corrections dans une base SQLite.
+
+Quand un poids manque, on peut le saisir ou photographier l'emballage. Une correction vaut aussi pour les tickets suivants.
 
 ## Lancer sur un téléphone Android
 
@@ -16,4 +18,6 @@ La variante `release` fonctionne ensuite sans ordinateur. Pour développer avec 
     npm run typecheck
     npm test
 
-`src/receiptRows.ts` remet chaque prix en face de son produit et corrige l'inclinaison de la photo.
+- `src/receiptRows.ts` remet chaque prix en face de son produit et corrige l'inclinaison de la photo.
+- `src/parseReceipt.ts` reconnaît les produits et écarte TVA, totaux et paiement.
+- `src/chains.test.ts` contient des extraits de vrais tickets, par enseigne. Pour une nouvelle enseigne, ajoute un cas ici.
