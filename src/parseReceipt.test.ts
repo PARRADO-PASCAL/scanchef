@@ -94,6 +94,13 @@ test('finds sizes', () => {
   assert.deepEqual(findSizes('CHOCO 70% NOIR'), []);
 });
 
+test('reads a net weight followed by the estimated mark', () => {
+  for (const row of ['675g℮', '675ge', '675 g e']) {
+    assert.deepEqual(sizesOnPackage(['POIDS NET:', row]), [{ amount: 675, unit: 'g' }]);
+  }
+  assert.deepEqual(sizesOnPackage(['1,5Le']), [{ amount: 1500, unit: 'ml' }]);
+});
+
 test('finds the net weight on a package, not the nutrition table', () => {
   const rows = ['Valeurs pour 100 g', 'Glucides 12 g', 'Poids net : 500 g'];
   assert.deepEqual(sizesOnPackage(rows), [{ amount: 500, unit: 'g' }]);
