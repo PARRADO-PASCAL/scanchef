@@ -1,5 +1,6 @@
 # Builds the Android APK, then creates the tag and the GitHub release that carries it.
 # Start it from the Actions tab, or push a tag such as v1.5.0.
+# A pull request gets its own pre-release, pr-<number>, removed when it closes.
 name: Release APK
 
 on:
@@ -10,16 +11,23 @@ on:
         required: false
   push:
     tags: ["v*"]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: write
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-${{ github.event.pull_request.number || 'version' }}
+  # A newer commit on a pull request replaces the build in progress.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   apk:
+    # A fork's token cannot publish.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -38,6 +46,7 @@ jobs:
       - name: Set the version
         env:
           INPUT: ${{ inputs.version }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT"; fi
           VERSION="${VERSION:-$(node -p "require('./app.json').expo.version")}"
@@ -45,7 +54,8 @@ jobs:
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Version invalide : $VERSION"; exit 1
           fi
-          if [ "$GITHUB_REF_TYPE" != tag ] && git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null; then
+          if [ -n "$PR" ]; then VERSION="$(node -p "require('./app.json').expo.version")"; fi
+          if [ -z "$PR" ] && [ "$GITHUB_REF_TYPE" != tag ] && git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null; then
             echo "::error::Le tag v$VERSION existe déjà"; exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -55,6 +65,11 @@ jobs:
             const app = JSON.parse(fs.readFileSync("app.json"));
             app.expo.version = process.env.VERSION;
             app.expo.android.versionCode = Number(process.env.VERSION_CODE);
+            // A pull request build installs next to the normal app, without replacing it.
+            if (process.env.PR) {
+              app.expo.name += " PR " + process.env.PR;
+              app.expo.android.package += ".pr";
+            }
             fs.writeFileSync("app.json", JSON.stringify(app, null, 2) + "\n");
           '
 
@@ -67,9 +82,35 @@ jobs:
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
       - name: Publish the release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="scanchef-v$VERSION.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
           gh release create "v$VERSION" "$APK" --target "$GITHUB_SHA" --title "ScanChef $VERSION" --generate-notes
+
+      - name: Publish the pull request pre-release
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          APK="scanchef-pr-$PR.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          gh release delete "pr-$PR" --cleanup-tag --yes || true
+          gh release create "pr-$PR" "$APK" --prerelease --latest=false --target "$SHA" \
+            --title "ScanChef PR $PR" --notes "Essai de la pull request #$PR, commit $SHA."
+
+  cleanup:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh release delete "pr-$PR" --cleanup-tag --yes || echo "Rien à supprimer"
