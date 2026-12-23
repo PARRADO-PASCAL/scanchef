@@ -41,6 +41,7 @@ import {
   type Purchase,
   type Reading,
 } from './src/storage';
+import { stockOf, type StockLine } from './src/stock';
 import { Button, colors } from './src/ui';
 
 const RECIPES = recipeData as Recipe[];
@@ -74,13 +75,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const bought = useMemo(
-    () =>
-      new Set(
-        (reading?.items ?? []).flatMap((item) => (item.cooking && ingredientOf(item.name)) || [])
-      ),
-    [reading]
-  );
+  const stock = useMemo(() => stockOf(purchases, reading), [purchases, reading]);
+  const bought = useMemo(() => new Set(stock.map((line) => line.id)), [stock]);
   const atHome = useMemo(() => new Set(home), [home]);
   const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
   const { ready, incomplete } = useMemo(() => suggest(RECIPES, have), [have]);
@@ -475,6 +471,7 @@ export default function App() {
             header={
               have.size > 0 ? (
                 <View style={styles.header}>
+                  <StockList stock={stock} />
                   <Button label="Chercher en ligne" onPress={search} disabled={searching} />
                   <Text style={styles.detail}>
                     Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
@@ -553,6 +550,32 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
     >
       <Text style={styles.linkText}>Ajouter</Text>
     </Pressable>
+  );
+}
+
+/** What the lists add up to, folded until asked for. */
+function StockList({ stock }: { stock: StockLine[] }) {
+  const [shown, setShown] = useState(false);
+  if (stock.length === 0) return null;
+  return (
+    <View style={styles.header}>
+      <Button
+        secondary
+        label={`${shown ? 'Masquer' : 'Voir'} mes ingrédients (${stock.length})`}
+        onPress={() => setShown(!shown)}
+      />
+      {shown &&
+        stock.map(({ id, name, totals, unknown }) => (
+          <View key={id} style={styles.item}>
+            <Text style={[styles.name, styles.itemText]}>{name}</Text>
+            <Text style={styles.detail}>
+              {[...totals.map(formatSize), unknown > 0 && `${showNumber(unknown)} sans poids`]
+                .filter(Boolean)
+                .join(' + ')}
+            </Text>
+          </View>
+        ))}
+    </View>
   );
 }
 
