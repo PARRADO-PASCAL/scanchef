@@ -428,28 +428,40 @@ export default function App() {
                     // The label too, so that a field never keeps the text of the removed line above it.
                     key={`${index}-${item.label}`}
                     accessibilityRole="button"
-                    style={styles.item}
+                    style={styles.line}
                     onPress={() => setEditing(index)}
                   >
-                    <Tile emoji={ingredientEmoji(ingredientOf(item.name))} />
-                    <View style={styles.itemText}>
-                      <Text style={styles.name}>{item.name}</Text>
-                      <Text style={[styles.detail, !item.size && styles.missing]}>{contentOf(item)}</Text>
-                      <QuantityField value={item.quantity} onChange={(next) => setQuantity(index, next)} />
-                      {!ingredientOf(item.name) && (
-                        <Text style={styles.missing}>Inconnu des recettes, touche pour préciser le nom</Text>
-                      )}
-                    </View>
-                    <View style={styles.itemEnd}>
+                    <View style={styles.itemTop}>
+                      <Tile emoji={ingredientEmoji(ingredientOf(item.name))} />
+                      <View style={styles.itemText}>
+                        <Text style={styles.name}>{item.name}</Text>
+                        <Text style={[styles.detail, !item.size && styles.missing]}>{contentOf(item)}</Text>
+                        {!ingredientOf(item.name) && (
+                          <Text style={styles.missing}>Inconnu des recettes, touche pour préciser le nom</Text>
+                        )}
+                      </View>
                       {item.price > 0 && <Text style={styles.name}>{euros(item.price)}</Text>}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Retirer ${item.name}`}
-                        style={styles.remove}
-                        onPress={() => confirmRemove(index, item.name)}
-                      >
-                        <Text style={styles.tabEmoji}>🗑️</Text>
-                      </Pressable>
+                    </View>
+                    <View style={styles.itemBottom}>
+                      <QuantityField value={item.quantity} onChange={(next) => setQuantity(index, next)} />
+                      <View style={styles.itemActions}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Modifier ${item.name}`}
+                          style={styles.edit}
+                          onPress={() => setEditing(index)}
+                        >
+                          <Text style={styles.tabEmoji}>✏️</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Retirer ${item.name}`}
+                          style={styles.remove}
+                          onPress={() => confirmRemove(index, item.name)}
+                        >
+                          <Text style={styles.tabEmoji}>🗑️</Text>
+                        </Pressable>
+                      </View>
                     </View>
                   </Pressable>
                 ))}
@@ -827,7 +839,24 @@ const styles = StyleSheet.create({
   section: { fontSize: 19, fontWeight: '800', color: colors.ink, paddingBottom: 4 },
   item: { ...card, flexDirection: 'row', alignItems: 'center', gap: 12 },
   recipe: { alignItems: 'flex-start' },
-  itemEnd: { alignItems: 'flex-end', justifyContent: 'space-between', alignSelf: 'stretch', gap: 8 },
+  line: { ...card, gap: 6 },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  itemBottom: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  itemActions: { flexDirection: 'row', gap: 8, marginLeft: 'auto' },
+  edit: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: colors.pale,
+  },
   remove: {
     width: 44,
     height: 44,
@@ -867,7 +896,7 @@ const styles = StyleSheet.create({
   },
   stepText: { fontSize: 22, fontWeight: '700', color: colors.forest },
   quantityInput: {
-    minWidth: 56,
+    width: 56,
     height: 44,
     textAlign: 'center',
     borderWidth: 1,
