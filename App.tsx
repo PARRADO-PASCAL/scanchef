@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   SectionList,
@@ -20,6 +21,7 @@ import { applyCorrections, forget, lookup, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
 import { itemFromRow, rescueLearned } from './src/learn';
+import { categoryEmoji, ingredientEmoji } from './src/look';
 import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
 import { createItem, formatSize, parseReceipt, type ReceiptItem } from './src/parseReceipt';
@@ -44,15 +46,15 @@ import {
   type Reading,
 } from './src/storage';
 import { stockOf, type Cooking, type StockLine, type Used } from './src/stock';
-import { Button, colors } from './src/ui';
+import { Button, card, colors, Tile } from './src/ui';
 
 const RECIPES = recipeData as Recipe[];
 
 type Tab = 'shopping' | 'recipes' | 'favourites';
-const TABS: { tab: Tab; label: string }[] = [
-  { tab: 'shopping', label: 'Courses' },
-  { tab: 'recipes', label: 'Recettes' },
-  { tab: 'favourites', label: 'Favoris' },
+const TABS: { tab: Tab; label: string; icon: string }[] = [
+  { tab: 'shopping', label: 'Courses', icon: '🧾' },
+  { tab: 'recipes', label: 'Recettes', icon: '🍳' },
+  { tab: 'favourites', label: 'Favoris', icon: '❤️' },
 ];
 
 const euros = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
@@ -340,33 +342,31 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.screen}>
-        <StatusBar style="dark" />
-        <View style={styles.tabs}>
-          {TABS.map((t) => (
-            <Pressable
-              key={t.tab}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === t.tab }}
-              style={[styles.tab, tab === t.tab && styles.tabOn]}
-              onPress={() => setTab(t.tab)}
-            >
-              <Text style={[styles.tabText, tab === t.tab && styles.tabTextOn]}>{t.label}</Text>
-            </Pressable>
-          ))}
+      <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+        <StatusBar style="light" />
+        <View style={styles.hero}>
+          <Image source={require('./assets/logo.png')} style={styles.logo} />
+          <View>
+            <Text style={styles.brand}>ScanChef</Text>
+            <Text style={styles.tagline}>Du ticket à l'assiette</Text>
+          </View>
         </View>
+        <View style={styles.body}>
         {message && <Text style={[styles.message, styles.banner]}>{message}</Text>}
 
         {tab === 'shopping' && (
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.actions}>
               <Button
+                icon="📷"
                 label={reading ? 'Ajouter une photo' : 'Photographier'}
                 onPress={() => pick('camera')}
                 disabled={busy}
               />
               <Button
-                label={reading ? 'Ajouter depuis la galerie' : 'Choisir des photos'}
+                secondary
+                icon="🖼️"
+                label={reading ? 'Depuis la galerie' : 'Choisir des photos'}
                 onPress={() => pick('library')}
                 disabled={busy}
               />
@@ -374,10 +374,19 @@ export default function App() {
             {busy && <ActivityIndicator size="large" />}
             {notice && <Text style={styles.owned}>{notice}</Text>}
             {!reading && !busy && (
-              <Text style={styles.hint}>
-                Pose le ticket à plat, bien éclairé, et cadre-le en entier. Un long ticket peut se lire en
-                plusieurs photos : les lignes qui se chevauchent ne sont comptées qu'une fois.
-              </Text>
+              <View style={styles.welcome}>
+                <Text style={styles.welcomeTitle}>Qu'est-ce qu'on mange ?</Text>
+                {[
+                  ['🧾', 'Pose le ticket à plat, bien éclairé, et cadre-le en entier.'],
+                  ['✂️', "Long ticket ? Prends plusieurs photos : les lignes communes ne comptent qu'une fois."],
+                  ['🍳', 'Enregistre ta liste et découvre les recettes possibles.'],
+                ].map(([emoji, text]) => (
+                  <View key={emoji} style={styles.stepRow}>
+                    <Tile emoji={emoji} />
+                    <Text style={styles.hintText}>{text}</Text>
+                  </View>
+                ))}
+              </View>
             )}
             {reading && cooking.length === 0 && (
               <Text style={styles.hint}>
@@ -385,7 +394,7 @@ export default function App() {
               </Text>
             )}
             {cooking.length > 0 && (
-              <View>
+              <View style={styles.stack}>
                 <Text style={styles.section}>Pour cuisiner ({cooking.length})</Text>
                 {cooking.map(({ item, index }) => (
                   <Pressable
@@ -394,6 +403,7 @@ export default function App() {
                     style={styles.item}
                     onPress={() => setEditing(index)}
                   >
+                    <Tile emoji={ingredientEmoji(ingredientOf(item.name))} />
                     <View style={styles.itemText}>
                       <Text style={styles.name}>{item.name}</Text>
                       <Text style={[styles.detail, !item.size && styles.missing]}>{contentOf(item)}</Text>
@@ -427,7 +437,7 @@ export default function App() {
               />
             )}
             {reading && showAside && (
-              <View>
+              <View style={styles.stack}>
                 {aside.map(({ item, index }) => (
                   <View key={index} style={styles.item}>
                     <View style={styles.itemText}>
@@ -459,7 +469,7 @@ export default function App() {
             )}
             {reading && <Button secondary label="Nouvelle liste" onPress={startOver} disabled={busy} />}
             {purchases.length > 0 && (
-              <View>
+              <View style={styles.stack}>
                 <Text style={styles.section}>Courses enregistrées ({purchases.length})</Text>
                 {purchases.map((purchase) => (
                   <View key={purchase.id} style={styles.item}>
@@ -534,6 +544,25 @@ export default function App() {
           />
         )}
 
+        </View>
+        <SafeAreaView edges={['bottom']} style={styles.tabs}>
+          {TABS.map((t) => (
+            <Pressable
+              key={t.tab}
+              accessibilityRole="tab"
+              accessibilityLabel={t.label}
+              accessibilityState={{ selected: tab === t.tab }}
+              style={styles.tab}
+              onPress={() => setTab(t.tab)}
+            >
+              <View style={[styles.tabIcon, tab === t.tab && styles.tabIconOn]}>
+                <Text style={styles.tabEmoji}>{t.icon}</Text>
+              </View>
+              <Text style={[styles.tabText, tab === t.tab && styles.tabTextOn]}>{t.label}</Text>
+            </Pressable>
+          ))}
+        </SafeAreaView>
+
         {reading && editing !== null && reading.items[editing] && (
           <ItemEditor
             key={editing}
@@ -593,6 +622,7 @@ function StockList({ stock }: { stock: StockLine[] }) {
       {shown &&
         stock.map(({ id, name, totals, unknown }) => (
           <View key={id} style={styles.item}>
+            <Text style={styles.tabEmoji}>{ingredientEmoji(id)}</Text>
             <Text style={[styles.name, styles.itemText]}>{name}</Text>
             <Text style={styles.detail}>
               {[...totals.map(formatSize), unknown > 0 && `${showNumber(unknown)} sans poids`]
@@ -628,14 +658,19 @@ function RecipeList(props: {
         ) : null
       }
       renderItem={({ item: { recipe, missing } }) => (
-        <Pressable accessibilityRole="button" style={styles.item} onPress={() => props.onOpen(recipe)}>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.item, styles.recipe]}
+          onPress={() => props.onOpen(recipe)}
+        >
+          <Tile emoji={categoryEmoji(recipe.category)} size={56} />
           <View style={styles.itemText}>
-            <Text style={styles.name}>{recipe.title}</Text>
+            <Text style={styles.recipeTitle}>{recipe.title}</Text>
             <Text style={styles.detail}>{summary(recipe)}</Text>
             {missing.length === 0 ? (
-              <Text style={styles.owned}>Tu as tous les ingrédients</Text>
+              <Text style={[styles.badge, styles.badgeReady]}>✓ Tu as tous les ingrédients</Text>
             ) : (
-              <Text style={styles.missing}>{describeMissing(missing)}</Text>
+              <Text style={[styles.badge, styles.badgeMissing]}>{describeMissing(missing)}</Text>
             )}
           </View>
         </Pressable>
@@ -725,51 +760,71 @@ function TotalCheck({ reading }: { reading: Reading }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff' },
-  tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 14, borderBottomWidth: 3, borderBottomColor: '#fff' },
-  tabOn: { borderBottomColor: colors.green },
-  tabText: { fontSize: 16, color: colors.muted },
-  tabTextOn: { fontWeight: '700', color: colors.green },
-  actions: { flexDirection: 'row', gap: 12 },
-  content: { padding: 16, gap: 20 },
-  list: { paddingHorizontal: 16, paddingVertical: 8 },
-  header: { paddingTop: 16, gap: 6 },
-  hint: { fontSize: 16, color: colors.muted, paddingVertical: 8 },
+  screen: { flex: 1, backgroundColor: colors.forest },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  logo: { width: 44, height: 44 },
+  brand: { fontSize: 22, fontWeight: '800', color: '#fff', letterSpacing: 0.3 },
+  tagline: { fontSize: 13, color: '#cfe6da' },
+  body: { flex: 1, backgroundColor: colors.cream, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  tabs: { flexDirection: 'row', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 },
+  tabIcon: { paddingHorizontal: 18, paddingVertical: 3, borderRadius: 16 },
+  tabIconOn: { backgroundColor: colors.pale },
+  tabEmoji: { fontSize: 20 },
+  tabText: { fontSize: 13, color: colors.muted },
+  tabTextOn: { fontWeight: '700', color: colors.forest },
+  actions: { gap: 10 },
+  content: { padding: 16, gap: 16 },
+  list: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
+  header: { paddingTop: 16, gap: 8 },
+  stack: { gap: 8 },
+  welcome: { ...card, padding: 16, gap: 14 },
+  welcomeTitle: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hintText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.muted },
+  hint: { fontSize: 16, lineHeight: 23, color: colors.muted, paddingVertical: 8 },
   message: { fontSize: 16, color: colors.alert },
-  banner: { padding: 16 },
-  section: { fontSize: 18, fontWeight: '700', color: colors.ink, paddingBottom: 4 },
-  item: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  itemText: { flex: 1, gap: 2 },
+  banner: { padding: 16, backgroundColor: colors.blush },
+  section: { fontSize: 19, fontWeight: '800', color: colors.ink, paddingBottom: 4 },
+  item: { ...card, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  recipe: { alignItems: 'flex-start' },
+  recipeTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  itemText: { flex: 1, gap: 3 },
   name: { fontSize: 16, color: colors.ink },
   detail: { fontSize: 14, color: colors.muted },
   owned: { fontSize: 14, fontWeight: '600', color: colors.green },
   missing: { fontSize: 14, color: colors.alert },
+  badge: {
+    alignSelf: 'flex-start',
+    marginTop: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    overflow: 'hidden',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  badgeReady: { backgroundColor: colors.pale, color: colors.forest },
+  badgeMissing: { backgroundColor: colors.blush, color: colors.alert },
   link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
-  linkText: { fontSize: 14, fontWeight: '600', color: colors.green },
+  linkText: { fontSize: 14, fontWeight: '700', color: colors.green },
   quantity: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 6 },
   step: {
     width: 44,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: colors.pale,
   },
-  stepText: { fontSize: 22, fontWeight: '700', color: colors.green },
+  stepText: { fontSize: 22, fontWeight: '700', color: colors.forest },
   quantityInput: {
-    minWidth: 64,
+    minWidth: 56,
     height: 44,
     textAlign: 'center',
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 8,
+    borderRadius: 12,
     fontSize: 16,
     color: colors.ink,
   },

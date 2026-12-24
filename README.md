@@ -10,6 +10,10 @@ A product the photo missed can be added by hand, or with the "Ajouter" button ne
 
 When a weight is missing, it can be typed in or read from a photo of the package. A correction also applies to later receipts.
 
+## Icon
+
+The mark is a chef's hat whose base is a till receipt. The vector sources are in `assets/source/`; the PNGs in `assets/` are rendered from them at 1024 px (`logo.png` 256 px, `favicon.png` 48 px).
+
 ## Run on an Android phone
 
 You need Node 22, Android Studio (SDK and JDK) and a phone connected over USB with debugging enabled.
