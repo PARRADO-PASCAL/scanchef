@@ -192,7 +192,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff' },
+  screen: { flex: 1, backgroundColor: colors.cream },
   content: { padding: 16, gap: 12 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   wrap: { flexWrap: 'wrap' },
@@ -204,7 +204,8 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 8,
+    borderRadius: 12,
+    backgroundColor: colors.card,
     padding: 12,
     fontSize: 16,
     color: colors.ink,

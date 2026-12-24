@@ -2,9 +2,12 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { CookedPanel } from './CookedPanel';
+import { categoryEmoji, ingredientEmoji } from './look';
 import { requirement, type Recipe } from './recipes';
 import type { Cooking, StockLine, Used } from './stock';
-import { Button, colors } from './ui';
+import { Button, card, colors, Tile } from './ui';
+import type { Unsized } from './unsized';
+import type { Size } from './parseReceipt';
 
 type Props = {
   recipe: Recipe;
@@ -18,6 +21,8 @@ type Props = {
   history: Cooking[];
   onCooked: (times: number, used: Used[]) => void;
   onUndoCooked: (id: string) => void;
+  unsized: Unsized[];
+  onSetSize: (product: Unsized, size: Size) => void;
   onClose: () => void;
 };
 
@@ -29,15 +34,19 @@ export function RecipeScreen(props: Props) {
       <SafeAreaProvider>
         <SafeAreaView style={styles.screen}>
           <ScrollView contentContainerStyle={styles.content}>
-            <Text style={styles.title}>{recipe.title}</Text>
-            <Text style={styles.muted}>{summary(recipe)}</Text>
+            <View style={styles.cover}>
+              <Tile emoji={categoryEmoji(recipe.category)} size={88} />
+              <Text style={styles.title}>{recipe.title}</Text>
+              <Text style={styles.subtitle}>{summary(recipe)}</Text>
+            </View>
             <Button
-              secondary={favourite}
+              icon={favourite ? '💔' : '❤️'}
+              secondary
               label={favourite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
               onPress={onToggleFavourite}
             />
 
-            <View>
+            <View style={styles.block}>
               <Text style={styles.heading}>Ingrédients</Text>
               <Text style={styles.muted}>Touche un ingrédient manquant si tu en as déjà chez toi.</Text>
               {recipe.ingredients.map((line, index) => {
@@ -53,6 +62,7 @@ export function RecipeScreen(props: Props) {
                     style={styles.ingredient}
                     onPress={() => need && onToggleAtHome(need)}
                   >
+                    <Text style={styles.emoji}>{ingredientEmoji(line.id)}</Text>
                     <Text style={[styles.text, styles.grow]}>{line.text}</Text>
                     <Text style={missing ? styles.missing : need ? styles.have : styles.muted}>
                       {missing ? 'manque' : isBought ? 'acheté' : isHome ? 'chez toi' : 'placard'}
@@ -65,9 +75,10 @@ export function RecipeScreen(props: Props) {
             <View style={styles.steps}>
               <Text style={styles.heading}>Préparation</Text>
               {recipe.steps.map((step, index) => (
-                <Text key={index} style={styles.text}>
-                  {index + 1}. {step}
-                </Text>
+                <View key={index} style={styles.step}>
+                  <Text style={styles.number}>{index + 1}</Text>
+                  <Text style={[styles.text, styles.grow]}>{step}</Text>
+                </View>
               ))}
             </View>
 
@@ -75,6 +86,8 @@ export function RecipeScreen(props: Props) {
               recipe={recipe}
               stock={props.stock}
               history={props.history}
+              unsized={props.unsized}
+              onSetSize={props.onSetSize}
               onCooked={props.onCooked}
               onUndo={props.onUndoCooked}
             />
@@ -102,9 +115,13 @@ export function summary({ category, minutes, servings }: Recipe) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff' },
+  screen: { flex: 1, backgroundColor: colors.cream },
   content: { padding: 16, gap: 16 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.ink },
+  cover: { alignItems: 'center', gap: 8, padding: 20, borderRadius: 24, backgroundColor: colors.forest },
+  title: { fontSize: 24, fontWeight: '800', color: '#fff', textAlign: 'center' },
+  subtitle: { fontSize: 14, color: '#cfe6da', textAlign: 'center' },
+  block: { ...card, padding: 16 },
+  emoji: { fontSize: 20 },
   heading: { fontSize: 18, fontWeight: '700', color: colors.ink, paddingBottom: 4 },
   text: { fontSize: 16, lineHeight: 23, color: colors.ink },
   muted: { fontSize: 14, color: colors.muted },
@@ -119,6 +136,18 @@ const styles = StyleSheet.create({
   },
   missing: { fontSize: 14, fontWeight: '600', color: colors.alert },
   have: { fontSize: 14, fontWeight: '600', color: colors.green },
-  steps: { gap: 8 },
+  steps: { ...card, padding: 16, gap: 14 },
+  step: { flexDirection: 'row', gap: 12 },
+  number: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: colors.orange,
+    color: '#fff',
+    fontWeight: '800',
+    textAlign: 'center',
+    lineHeight: 28,
+  },
   link: { fontSize: 14, color: colors.green, textDecorationLine: 'underline' },
 });
