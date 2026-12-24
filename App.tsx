@@ -24,7 +24,7 @@ import { itemFromRow, rescueLearned } from './src/learn';
 import { categoryEmoji, ingredientEmoji } from './src/look';
 import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
-import { createItem, formatSize, parseReceipt, type ReceiptItem } from './src/parseReceipt';
+import { createItem, formatSize, parseReceipt, type ReceiptItem, type Size } from './src/parseReceipt';
 import { describe, pickPhotos, readRows } from './src/readPhoto';
 import { compare, suggest, type Recipe, type Suggestion } from './src/recipes';
 import { RecipeScreen, summary } from './src/RecipeScreen';
@@ -47,6 +47,7 @@ import {
 } from './src/storage';
 import { stockOf, type Cooking, type StockLine, type Used } from './src/stock';
 import { Button, card, colors, Tile } from './src/ui';
+import { restate, unsizedProducts, withSize, type Unsized } from './src/unsized';
 
 const RECIPES = recipeData as Recipe[];
 
@@ -82,6 +83,7 @@ export default function App() {
   const [cooked, setCooked] = useState<Cooking[]>([]);
 
   const stock = useMemo(() => stockOf(purchases, cooked), [purchases, cooked]);
+  const unsized = useMemo(() => unsizedProducts(purchases), [purchases]);
   const bought = useMemo(() => new Set(stock.map((line) => line.id)), [stock]);
   const atHome = useMemo(() => new Set(home), [home]);
   const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
@@ -335,6 +337,23 @@ export default function App() {
   function cook(recipeId: string, times: number, used: Used[]) {
     const now = new Date();
     keepCooked([...cooked, { id: String(now.getTime()), date: now.toISOString(), recipeId, times, used }]);
+  }
+
+  /** Gives the content of a saved product, in every list that holds it. */
+  function setSize(product: Unsized, size: Size) {
+    const nextPurchases = purchases.map((purchase) => ({ ...purchase, items: withSize(purchase.items, product, size) }));
+    const nextCooked = restate(cooked, purchases, product, size);
+    const sample = nextPurchases.flatMap(({ items }) => items).find(({ label }) => label === product.label);
+    store(() => {
+      savePurchases(nextPurchases);
+      setPurchases(nextPurchases);
+      saveCooked(nextCooked);
+      setCooked(nextCooked);
+      // Or saving the open list again would bring the unknown content back.
+      if (reading) update({ ...reading, items: withSize(reading.items, product, size) });
+      // For the next receipts.
+      if (sample) remember(sample);
+    });
   }
 
   function toggleAtHome(need: string) {
@@ -604,6 +623,8 @@ export default function App() {
             onToggleFavourite={() => toggleFavourite(opened.id)}
             stock={stock}
             history={cooked.filter(({ recipeId }) => recipeId === opened.id)}
+            unsized={unsized}
+            onSetSize={setSize}
             onCooked={(times, used) => cook(opened.id, times, used)}
             onUndoCooked={(id) => keepCooked(cooked.filter((meal) => meal.id !== id))}
             onClose={() => setOpened(null)}

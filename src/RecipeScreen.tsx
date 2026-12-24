@@ -6,6 +6,8 @@ import { categoryEmoji, ingredientEmoji } from './look';
 import { requirement, type Recipe } from './recipes';
 import type { Cooking, StockLine, Used } from './stock';
 import { Button, card, colors, Tile } from './ui';
+import type { Unsized } from './unsized';
+import type { Size } from './parseReceipt';
 
 type Props = {
   recipe: Recipe;
@@ -19,6 +21,8 @@ type Props = {
   history: Cooking[];
   onCooked: (times: number, used: Used[]) => void;
   onUndoCooked: (id: string) => void;
+  unsized: Unsized[];
+  onSetSize: (product: Unsized, size: Size) => void;
   onClose: () => void;
 };
 
@@ -82,6 +86,8 @@ export function RecipeScreen(props: Props) {
               recipe={recipe}
               stock={props.stock}
               history={props.history}
+              unsized={props.unsized}
+              onSetSize={props.onSetSize}
               onCooked={props.onCooked}
               onUndo={props.onUndoCooked}
             />
