@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { cookingIngredientOf, ingredientOf } from './ingredients.ts';
-import { suggest, type Recipe } from './recipes.ts';
+import { filterByMissing, suggest, type Recipe } from './recipes.ts';
 
 const recipes = JSON.parse(
   readFileSync(new URL('../data/recipes.json', import.meta.url), 'utf8')
@@ -56,5 +56,18 @@ test('recipe data is complete', () => {
     assert.ok(r.title && r.ingredients.length > 0 && r.steps.length > 0, r.id);
     // METRO recipes must keep the link required for attribution.
     assert.ok(r.id.startsWith('MAISON') || r.url, r.id);
+  }
+});
+
+test('filters on the number of missing ingredients', () => {
+  const have = new Set(['poulet', 'creme', 'tomate', 'oeuf']);
+  const { ready, incomplete } = suggest(recipes, have, Infinity);
+  const all = [...ready, ...incomplete];
+  assert.equal(filterByMissing(all, null).length, all.length);
+  for (const count of [0, 1, 2] as const) {
+    const kept = filterByMissing(all, count);
+    assert.ok(kept.length > 0, `none lacks ${count}`);
+    assert.ok(kept.every(({ missing }) => missing.length === count));
+    assert.equal(kept.length, all.filter(({ missing }) => missing.length === count).length);
   }
 });

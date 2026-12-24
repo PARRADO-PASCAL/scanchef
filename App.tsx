@@ -26,7 +26,14 @@ import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
 import { createItem, formatSize, parseReceipt, type ReceiptItem, type Size } from './src/parseReceipt';
 import { describe, pickPhotos, readRows } from './src/readPhoto';
-import { compare, suggest, type Recipe, type Suggestion } from './src/recipes';
+import {
+  compare,
+  filterByMissing,
+  suggest,
+  type MissingFilter,
+  type Recipe,
+  type Suggestion,
+} from './src/recipes';
 import { RecipeScreen, summary } from './src/RecipeScreen';
 import {
   clearReceipt,
@@ -50,6 +57,16 @@ import { Button, card, colors, Tile } from './src/ui';
 import { restate, unsizedProducts, withSize, type Unsized } from './src/unsized';
 
 const RECIPES = recipeData as Recipe[];
+
+/** Without a filter, only the closest incomplete recipes are listed. */
+const INCOMPLETE_SHOWN = 40;
+
+const FILTERS: { value: MissingFilter; label: string; title: string }[] = [
+  { value: null, label: 'Toutes', title: '' },
+  { value: 0, label: 'Réalisables', title: 'Réalisables maintenant' },
+  { value: 1, label: 'Manque 1', title: 'Il manque un ingrédient' },
+  { value: 2, label: 'Manque 2', title: 'Il manque deux ingrédients' },
+];
 
 type Tab = 'shopping' | 'recipes' | 'favourites';
 const TABS: { tab: Tab; label: string; icon: string }[] = [
@@ -87,7 +104,9 @@ export default function App() {
   const bought = useMemo(() => new Set(stock.map((line) => line.id)), [stock]);
   const atHome = useMemo(() => new Set(home), [home]);
   const have = useMemo(() => new Set([...bought, ...home]), [bought, home]);
-  const { ready, incomplete } = useMemo(() => suggest(RECIPES, have), [have]);
+  // Not truncated here: a filter must see every recipe.
+  const { ready, incomplete } = useMemo(() => suggest(RECIPES, have, Infinity), [have]);
+  const [filter, setFilter] = useState<MissingFilter>(null);
   const saved = useMemo(
     () =>
       [...RECIPES, ...kept]
@@ -554,6 +573,11 @@ export default function App() {
               have.size > 0 ? (
                 <View style={styles.header}>
                   <StockList stock={stock} />
+                  <FilterBar
+                    selected={filter}
+                    lists={[fromWeb, ready, incomplete]}
+                    onSelect={setFilter}
+                  />
                   <Button label="Chercher en ligne" onPress={search} disabled={searching} />
                   <Text style={styles.detail}>
                     Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
@@ -564,24 +588,26 @@ export default function App() {
                 </View>
               ) : null
             }
-            sections={[
-              ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
-              ...(
-              ready.length + incomplete.length === 0
-                ? []
-                : [
-                    {
-                      title: `Réalisables maintenant (${ready.length})`,
-                      note:
-                        ready.length === 0
-                          ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
-                          : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
-                      data: ready,
-                    },
-                    { title: 'Il manque des ingrédients', data: incomplete },
+            sections={
+              filter === null
+                ? [
+                    ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
+                    ...(ready.length + incomplete.length === 0
+                      ? []
+                      : [
+                          {
+                            title: `Réalisables maintenant (${ready.length})`,
+                            note:
+                              ready.length === 0
+                                ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
+                                : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
+                            data: ready,
+                          },
+                          { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
+                        ]),
                   ]
-              ),
-            ]}
+                : filteredSections(filter, fromWeb, [...ready, ...incomplete])
+            }
             empty="Aucune recette n'utilise les ingrédients de tes listes."
             onOpen={setOpened}
           />
@@ -683,6 +709,49 @@ function StockList({ stock }: { stock: StockLine[] }) {
             </Text>
           </View>
         ))}
+    </View>
+  );
+}
+
+function filteredSections(filter: MissingFilter, fromWeb: Suggestion[], local: Suggestion[]) {
+  const web = filterByMissing(fromWeb, filter);
+  const found = filterByMissing(local, filter);
+  const title = FILTERS.find(({ value }) => value === filter)?.title;
+  return [
+    ...(web.length > 0 ? [{ title: `Trouvées en ligne (${web.length})`, data: web }] : []),
+    {
+      title: `${title} (${found.length})`,
+      note: found.length === 0 ? 'Aucune recette dans ce cas pour le moment.' : undefined,
+      data: found,
+    },
+  ];
+}
+
+/** One choice at a time; each chip says how many recipes it shows. */
+function FilterBar(props: {
+  selected: MissingFilter;
+  lists: Suggestion[][];
+  onSelect: (filter: MissingFilter) => void;
+}) {
+  return (
+    <View style={styles.filters}>
+      {FILTERS.map(({ value, label }) => {
+        const on = props.selected === value;
+        const count = props.lists.reduce((sum, list) => sum + filterByMissing(list, value).length, 0);
+        return (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={[styles.filter, on && styles.filterOn]}
+            onPress={() => props.onSelect(value)}
+          >
+            <Text style={[styles.filterText, on && styles.filterTextOn]}>
+              {value === null ? label : `${label} (${count})`}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -871,6 +940,19 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, color: colors.muted },
   owned: { fontSize: 14, fontWeight: '600', color: colors.green },
   missing: { fontSize: 14, color: colors.alert },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filter: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  filterOn: { backgroundColor: colors.green, borderColor: colors.green },
+  filterText: { fontSize: 14, fontWeight: '700', color: colors.forest },
+  filterTextOn: { color: '#fff' },
   badge: {
     alignSelf: 'flex-start',
     marginTop: 3,

@@ -42,6 +42,13 @@ export function compare(recipe: Recipe, have: ReadonlySet<string>): Suggestion {
   return { recipe, owned: needs.size - missing.length, missing };
 }
 
+/** How many ingredients a shown recipe lacks: none, one or two. null shows them all. */
+export type MissingFilter = 0 | 1 | 2 | null;
+
+export function filterByMissing(list: Suggestion[], filter: MissingFilter) {
+  return filter === null ? list : list.filter(({ missing }) => missing.length === filter);
+}
+
 /**
  * Recipes that use what is available: those that can be cooked now, then those
  * that lack something, starting with the fewest missing ingredients.
