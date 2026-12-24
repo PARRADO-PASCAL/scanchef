@@ -284,6 +284,14 @@ export default function App() {
     });
   }
 
+  /** Asks first: a removed line loses its price, quantity and weight. */
+  function confirmRemove(index: number, name: string) {
+    Alert.alert('Retirer ce produit ?', name, [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Retirer', style: 'destructive', onPress: () => remove(index) },
+    ]);
+  }
+
   /** Turns an ignored line into a product and opens it for editing. */
   function recover(index: number) {
     if (!reading) return;
@@ -398,7 +406,8 @@ export default function App() {
                 <Text style={styles.section}>Pour cuisiner ({cooking.length})</Text>
                 {cooking.map(({ item, index }) => (
                   <Pressable
-                    key={index}
+                    // The label too, so that a field never keeps the text of the removed line above it.
+                    key={`${index}-${item.label}`}
                     accessibilityRole="button"
                     style={styles.item}
                     onPress={() => setEditing(index)}
@@ -412,7 +421,17 @@ export default function App() {
                         <Text style={styles.missing}>Inconnu des recettes, touche pour préciser le nom</Text>
                       )}
                     </View>
-                    {item.price > 0 && <Text style={styles.name}>{euros(item.price)}</Text>}
+                    <View style={styles.itemEnd}>
+                      {item.price > 0 && <Text style={styles.name}>{euros(item.price)}</Text>}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Retirer ${item.name}`}
+                        style={styles.remove}
+                        onPress={() => confirmRemove(index, item.name)}
+                      >
+                        <Text style={styles.tabEmoji}>🗑️</Text>
+                      </Pressable>
+                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -710,7 +729,6 @@ function QuantityField({ value, onChange }: { value: number; onChange: (value: n
 
   return (
     <View style={styles.quantity}>
-      <Text style={styles.detail}>Quantité</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Une de moins"
@@ -788,6 +806,15 @@ const styles = StyleSheet.create({
   section: { fontSize: 19, fontWeight: '800', color: colors.ink, paddingBottom: 4 },
   item: { ...card, flexDirection: 'row', alignItems: 'center', gap: 12 },
   recipe: { alignItems: 'flex-start' },
+  itemEnd: { alignItems: 'flex-end', justifyContent: 'space-between', alignSelf: 'stretch', gap: 8 },
+  remove: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: colors.blush,
+  },
   recipeTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
   itemText: { flex: 1, gap: 3 },
   name: { fontSize: 16, color: colors.ink },
