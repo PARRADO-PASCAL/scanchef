@@ -13,8 +13,8 @@ The release workflow builds two kinds of APK:
 
 | Build | Package | Client ID variable |
 |---|---|---|
-| `main` / release | `com.parrado.scanchef` | `GOOGLE_ANDROID_CLIENT_ID` |
-| pull request | `com.parrado.scanchef.pr` | `GOOGLE_ANDROID_CLIENT_ID_PR` |
+| `main` / release | `com.parrado.scanchef` | `SCANCHEF_CLIENT_ID` |
+| pull request | `com.parrado.scanchef.pr` | `SCANCHEF_CLIENT_ID_PR` |
 
 All pull requests share the one `.pr` client, since they share the package name.
 Both APKs are signed with the debug keystore that `expo prebuild` generates, whose SHA-1 is
@@ -39,8 +39,8 @@ another key, use the SHA-1 of that key instead (`keytool -list -v -keystore <fil
 
 Repository → Settings → Secrets and variables → Actions → **Variables** (not secrets):
 
-- `GOOGLE_ANDROID_CLIENT_ID` = the main client ID
-- `GOOGLE_ANDROID_CLIENT_ID_PR` = the PR client ID
+- `SCANCHEF_CLIENT_ID` = the main client ID
+- `SCANCHEF_CLIENT_ID_PR` = the PR client ID
 
 If a variable is empty the build still works; the "Sauvegarde Google Sheets" card is simply hidden.
 
