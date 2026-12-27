@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.scanchef.prototype"
+      "bundleIdentifier": "com.parrado.scanchef"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.scanchef.prototype",
+      "package": "com.parrado.scanchef",
       "versionCode": 6
     },
     "web": {
@@ -43,6 +43,6 @@
         }
       ]
     ],
-    "scheme": "com.scanchef.prototype"
+    "scheme": "com.parrado.scanchef"
   }
 }

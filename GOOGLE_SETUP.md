@@ -13,8 +13,8 @@ The release workflow builds two kinds of APK:
 
 | Build | Package | Client ID variable |
 |---|---|---|
-| `main` / release | `com.scanchef.prototype` | `GOOGLE_ANDROID_CLIENT_ID` |
-| pull request | `com.scanchef.prototype.pr` | `GOOGLE_ANDROID_CLIENT_ID_PR` |
+| `main` / release | `com.parrado.scanchef` | `GOOGLE_ANDROID_CLIENT_ID` |
+| pull request | `com.parrado.scanchef.pr` | `GOOGLE_ANDROID_CLIENT_ID_PR` |
 
 All pull requests share the one `.pr` client, since they share the package name.
 Both APKs are signed with the debug keystore that `expo prebuild` generates, whose SHA-1 is
@@ -29,8 +29,8 @@ another key, use the SHA-1 of that key instead (`keytool -list -v -keystore <fil
    *Testing*, add your Gmail address under **Test users** (only listed users can sign in).
 4. **Data Access**: add the scope `https://www.googleapis.com/auth/drive.file` (non-sensitive).
 5. **Clients → Create client → Android**, twice:
-   - `ScanChef main`: package `com.scanchef.prototype`, SHA-1 above.
-   - `ScanChef PR`: package `com.scanchef.prototype.pr`, same SHA-1.
+   - `ScanChef main`: package `com.parrado.scanchef`, SHA-1 above.
+   - `ScanChef PR`: package `com.parrado.scanchef.pr`, same SHA-1.
    For each, open **Advanced settings** and tick **Enable custom URI scheme**: the app returns
    from Google through `<package name>:/oauth2redirect`.
 6. Copy each **Client ID** (`123-abc.apps.googleusercontent.com`).
@@ -50,12 +50,12 @@ If a variable is empty the build still works; the "Sauvegarde Google Sheets" car
 EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=<client id> npx expo run:android
 ```
 
-A development build installs as `com.scanchef.prototype`, so use the main client.
+A development build installs as `com.parrado.scanchef`, so use the main client.
 Expo Go cannot be used: the redirect scheme is the app's own package name.
 
 ## iOS
 
-Create an iOS client with bundle ID `com.scanchef.prototype`, then set
+Create an iOS client with bundle ID `com.parrado.scanchef`, then set
 `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. The redirect is the client ID reversed
 (`com.googleusercontent.apps.<id>:/oauth2redirect`) and the app's `scheme` must be added to
 `app.json` accordingly. The workflow only builds Android today.
