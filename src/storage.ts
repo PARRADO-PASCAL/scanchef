@@ -1,10 +1,11 @@
 import Storage from 'expo-sqlite/kv-store';
 
+import { markChanged } from './sync';
 import type { ParsedReceipt } from './parseReceipt';
 import type { Recipe } from './recipes';
 import type { Cooking } from './stock';
 
-/** Everything stays on the phone. */
+/** Everything is kept on the phone first; saving also queues a sync with Google Sheets (see sync.ts). */
 const FAVOURITES = 'favourites';
 const LAST_RECEIPT = 'last-receipt';
 const AT_HOME = 'at-home';
@@ -24,6 +25,7 @@ export function loadFavourites(): string[] {
 
 export function saveFavourites(ids: string[]) {
   Storage.setItemSync(FAVOURITES, JSON.stringify(ids));
+  markChanged(FAVOURITES);
 }
 
 /** Ingredients the user already has besides the shopping. */
@@ -33,6 +35,7 @@ export function loadAtHome(): string[] {
 
 export function saveAtHome(needs: string[]) {
   Storage.setItemSync(AT_HOME, JSON.stringify(needs));
+  markChanged(AT_HOME);
 }
 
 /** Favourites found online are kept whole, to stay readable without a connection. */
@@ -42,6 +45,7 @@ export function loadOnlineFavourites(): Recipe[] {
 
 export function saveOnlineFavourites(recipes: Recipe[]) {
   Storage.setItemSync(ONLINE, JSON.stringify(recipes));
+  markChanged(ONLINE);
 }
 
 export function loadReceipt(): Reading | null {
@@ -62,6 +66,7 @@ export function loadPurchases(): Purchase[] {
 
 export function savePurchases(purchases: Purchase[]) {
   Storage.setItemSync(PURCHASES, JSON.stringify(purchases));
+  markChanged(PURCHASES);
 }
 
 export function loadCooked(): Cooking[] {
@@ -70,4 +75,5 @@ export function loadCooked(): Cooking[] {
 
 export function saveCooked(cooked: Cooking[]) {
   Storage.setItemSync(COOKED, JSON.stringify(cooked));
+  markChanged(COOKED);
 }

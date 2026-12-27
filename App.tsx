@@ -53,6 +53,8 @@ import {
   type Reading,
 } from './src/storage';
 import { stockOf, type Cooking, type StockLine, type Used } from './src/stock';
+import { SyncPanel } from './src/SyncPanel';
+import { onSyncedData, syncNow } from './src/sync';
 import { Button, card, colors, Tile } from './src/ui';
 import { restate, unsizedProducts, withSize, type Unsized } from './src/unsized';
 
@@ -183,6 +185,20 @@ export default function App() {
     },
     [update]
   );
+
+  // Brings back on screen what a sync took from the sheet (another phone changed it).
+  useEffect(() => {
+    syncNow();
+    return onSyncedData((keys) => {
+      store(() => {
+        if (keys.includes('favourites')) setFavourites(loadFavourites());
+        if (keys.includes('at-home')) setHome(loadAtHome());
+        if (keys.includes('online-favourites')) setKept(loadOnlineFavourites());
+        if (keys.includes('purchases')) setPurchases(loadPurchases());
+        if (keys.includes('cooked')) setCooked(loadCooked());
+      });
+    });
+  }, []);
 
   useEffect(() => {
     store(() => {
@@ -560,6 +576,7 @@ export default function App() {
                 ))}
               </View>
             )}
+            <SyncPanel />
           </ScrollView>
         )}
         {tab === 'recipes' && purchases.length === 0 && (
