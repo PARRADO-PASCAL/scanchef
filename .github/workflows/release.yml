@@ -81,6 +81,8 @@ jobs:
               app.expo.name += " PR " + process.env.PR;
               app.expo.android.package += ".pr";
             }
+            // Google sends the user back to the app through this scheme: the package name.
+            app.expo.scheme = app.expo.android.package;
             fs.writeFileSync("app.json", JSON.stringify(app, null, 2) + "\n");
           '
 
@@ -90,6 +92,10 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       - name: Build the APK
         working-directory: android
+        env:
+          # Public identifiers, not secrets. A pull request build has another package name,
+          # so it needs its own Google client (see GOOGLE_SETUP.md).
+          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ github.event_name == 'pull_request' && vars.GOOGLE_ANDROID_CLIENT_ID_PR || vars.GOOGLE_ANDROID_CLIENT_ID }}
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
       - name: Publish the release

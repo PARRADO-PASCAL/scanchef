@@ -42,6 +42,7 @@
           }
         }
       ]
-    ]
+    ],
+    "scheme": "com.scanchef.prototype"
   }
 }
