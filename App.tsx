@@ -172,7 +172,7 @@ export default function App() {
           const rows = await readRows(uri);
           const parsed = rescueLearned(parseReceipt(rows), lookup);
           const merged = mergeLines(lines, { ...parsed, items: applyCorrections(parsed.items), rows });
-          lines = { ...merged.lines, savedId: lines?.savedId };
+          lines = merged.lines;
           duplicates += merged.duplicates;
         } catch (error) {
           failures.push(describe(error));
@@ -212,7 +212,10 @@ export default function App() {
       setPurchases(loadPurchases());
       setCooked(loadCooked());
       refreshPantry();
-      latest.current = loadReceipt();
+      // Earlier versions left a saved list on screen: it is already among the purchases.
+      const pending = loadReceipt();
+      if (pending?.savedId) clearReceipt();
+      latest.current = pending?.savedId ? null : pending;
       setReading(latest.current);
     });
     // Android may kill the app while the camera is open; recover the photo on restart.
@@ -236,7 +239,7 @@ export default function App() {
 
   /** Asks before throwing away a list that was not saved. */
   function confirmDiscard(title: string, action: () => void) {
-    if (!reading || reading.savedId || reading.items.length === 0) return action();
+    if (!reading || reading.items.length === 0) return action();
     Alert.alert(title, 'La liste en cours n\'est pas enregistrée.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Continuer', style: 'destructive', onPress: action },
@@ -264,36 +267,26 @@ export default function App() {
     update({ ...reading, items: reading.items.map((old, i) => (i === index ? { ...old, quantity } : old)) });
   }
 
-  /**
-   * Keeps the list as a purchase, then clears it from the screen.
-   * Saving a reopened list updates the same purchase.
-   */
+  /** Keeps the list as a purchase, then clears it from the screen. */
   function saveList() {
     if (!reading || reading.items.length === 0) return;
-    const id = reading.savedId ?? String(Date.now());
-    const earlier = purchases.find((purchase) => purchase.id === id);
     const { items, ignored, discounts, total } = reading;
-    const purchase: Purchase = { id, date: earlier?.date ?? new Date().toISOString(), items, ignored, discounts, total };
-    const next = earlier ? purchases.map((p) => (p.id === id ? purchase : p)) : [purchase, ...purchases];
+    const purchase: Purchase = {
+      id: String(Date.now()),
+      date: new Date().toISOString(),
+      items,
+      ignored,
+      discounts,
+      total,
+    };
+    const next = [purchase, ...purchases];
     store(() => {
       savePurchases(next);
       setPurchases(next);
       closeList();
       setNotice(
-        `${earlier ? 'Liste mise à jour' : 'Liste enregistrée'} : ${items.length} produit${items.length > 1 ? 's' : ''}.`
+        `Liste enregistrée : ${items.length} produit${items.length > 1 ? 's' : ''}.`
       );
-    });
-  }
-
-  function reopen(purchase: Purchase) {
-    confirmDiscard('Rouvrir cette liste', () => {
-      const { id, items, ignored, discounts, total } = purchase;
-      update({ items, ignored, discounts, total, rows: [], savedId: id });
-      setTab('shopping');
-      setShowAside(false);
-      setOnline(null);
-      setMessage(null);
-      setNotice(null);
     });
   }
 
@@ -308,7 +301,6 @@ export default function App() {
           store(() => {
             savePurchases(next);
             setPurchases(next);
-            if (reading?.savedId === purchase.id) update({ ...reading, savedId: undefined });
           });
         },
       },
@@ -521,7 +513,7 @@ export default function App() {
             {reading && <TotalCheck reading={reading} />}
             {reading && reading.items.length > 0 && (
               <Button
-                label={reading.savedId ? 'Mettre à jour ma liste de courses' : 'Enregistrer ma liste de courses'}
+                label="Enregistrer ma liste de courses"
                 onPress={saveList}
                 disabled={busy}
               />
@@ -587,12 +579,8 @@ export default function App() {
                       <Text style={styles.detail}>
                         {purchase.items.length} produit{purchase.items.length > 1 ? 's' : ''}
                         {purchase.total !== null ? ` · ${euros(purchase.total)}` : ''}
-                        {reading?.savedId === purchase.id ? ' · ouverte' : ''}
                       </Text>
                     </View>
-                    <Pressable accessibilityRole="button" style={styles.link} onPress={() => reopen(purchase)}>
-                      <Text style={styles.linkText}>Rouvrir</Text>
-                    </Pressable>
                     <Pressable accessibilityRole="button" style={styles.link} onPress={() => deletePurchase(purchase)}>
                       <Text style={[styles.linkText, styles.missing]}>Supprimer</Text>
                     </Pressable>

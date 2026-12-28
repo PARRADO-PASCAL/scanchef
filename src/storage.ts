@@ -14,7 +14,7 @@ const PURCHASES = 'purchases';
 const COOKED = 'cooked';
 const PANTRY = 'pantry';
 
-/** The list being built. savedId is set once it has been saved as a purchase. */
+/** The list being built. savedId only comes from earlier versions, which kept a saved list here. */
 export type Reading = ParsedReceipt & { rows: string[]; savedId?: string };
 
 /** A shopping list the user chose to keep: what was bought, and when. */
