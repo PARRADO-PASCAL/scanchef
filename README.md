@@ -2,9 +2,9 @@
 
 The app reads a photo of a till receipt, keeps only what can be cooked, then suggests recipes ranked by what was bought. Recipes can be saved as favourites. The receipt is read on the phone: recognition with ML Kit, corrections in a SQLite database. The interface is in French.
 
-Recipes use everything available: the saved shopping lists added together (`src/stock.ts`). The recipes tab stays closed until a list is saved. Deleting a saved list removes its ingredients.
+Recipes use everything available: the saved shopping lists added together (`src/stock.ts`). The recipes tab stays closed until a list is saved.
 
-The "Placards" tab shows what is left: the saved lists, less what was cooked. A quantity can be corrected or an ingredient removed by hand; the correction is kept with the cooked recipes. A saved list can be deleted from the same tab, but not reopened. A copy of the content goes to the "placards" tab of the Google sheet.
+The "Placards" tab shows what is left: the saved lists, less what was cooked. A quantity can be corrected or an ingredient removed by hand; the correction is kept with the cooked recipes. Saved lists are not shown again: they only feed this tab. A copy of the content goes to the "placards" tab of the Google sheet.
 
 "J'ai réalisé cette recette", on any recipe, asks how many times it was made, proposes what to take out of the stock and lets the user correct it (`src/consume.ts`). A quantity whose unit differs from the stock is left empty. The saved lists are not changed, and the last time can be undone.
 

@@ -99,7 +99,6 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState<Recipe | null>(null);
   const [showAside, setShowAside] = useState(false);
-  const [showLists, setShowLists] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -288,23 +287,6 @@ export default function App() {
         `Liste enregistrée : ${items.length} produit${items.length > 1 ? 's' : ''}.`
       );
     });
-  }
-
-  function deletePurchase(purchase: Purchase) {
-    Alert.alert('Supprimer cette liste ?', formatDate(purchase.date), [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Supprimer',
-        style: 'destructive',
-        onPress: () => {
-          const next = purchases.filter((p) => p.id !== purchase.id);
-          store(() => {
-            savePurchases(next);
-            setPurchases(next);
-          });
-        },
-      },
-    ]);
   }
 
   function save(index: number, item: ReceiptItem) {
@@ -563,31 +545,6 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text style={styles.section}>Dans mes placards ({stock.length})</Text>
             <Pantry stock={stock} onCorrect={(correction) => keepCooked([...cooked, correction])} />
-            {purchases.length > 0 && (
-              <Button
-                secondary
-                label={`${showLists ? 'Masquer' : 'Voir'} mes listes enregistrées (${purchases.length})`}
-                onPress={() => setShowLists(!showLists)}
-              />
-            )}
-            {showLists && purchases.length > 0 && (
-              <View style={styles.stack}>
-                {purchases.map((purchase) => (
-                  <View key={purchase.id} style={styles.item}>
-                    <View style={styles.itemText}>
-                      <Text style={styles.name}>{formatDate(purchase.date)}</Text>
-                      <Text style={styles.detail}>
-                        {purchase.items.length} produit{purchase.items.length > 1 ? 's' : ''}
-                        {purchase.total !== null ? ` · ${euros(purchase.total)}` : ''}
-                      </Text>
-                    </View>
-                    <Pressable accessibilityRole="button" style={styles.link} onPress={() => deletePurchase(purchase)}>
-                      <Text style={[styles.linkText, styles.missing]}>Supprimer</Text>
-                    </Pressable>
-                  </View>
-                ))}
-              </View>
-            )}
             <SyncPanel />
           </ScrollView>
         )}
@@ -807,7 +764,6 @@ function describeMissing(missing: string[]) {
   return `Il manque : ${shown}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`;
 }
 
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
 const showNumber = (value: number) => String(value).replace('.', ',');
 
 /** The number bought, with - and + for the usual case and a field for any other value. */
