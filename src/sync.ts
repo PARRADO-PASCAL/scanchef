@@ -1,14 +1,17 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import { accessToken, isSignedIn } from './googleAuth';
-import { createSheets, DATASETS, loadMeta, META_KEY, type Phone } from './sheetsSync';
+import { createSheets, DATASETS, loadMeta, META_KEY, SHEET_TITLE, type Phone } from './sheetsSync';
 
 const phone: Phone = {
   get: (key) => Storage.getItemSync(key),
   set: (key, value) => Storage.setItemSync(key, value),
 };
 
-const sheets = createSheets(accessToken, (url, init) => fetch(url, init), phone);
+/** Set by the workflow for a pull request build, so that trying it never touches the main workbook. */
+export const SHEET_NAME = process.env.EXPO_PUBLIC_SHEET_TITLE || SHEET_TITLE;
+
+const sheets = createSheets(accessToken, (url, init) => fetch(url, init), phone, SHEET_NAME);
 const SYNCED = new Set(DATASETS.map(({ key }) => key));
 
 export type SyncState = { status: 'off' | 'idle' | 'syncing' | 'error'; error?: string; at?: number };

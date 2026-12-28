@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { isConfigured, isSignedIn, signIn, signOut } from './googleAuth';
-import { onSyncState, syncNow, syncState, type SyncState } from './sync';
+import { onSyncState, SHEET_NAME, syncNow, syncState, type SyncState } from './sync';
 import { Button, card, colors } from './ui';
 
 /** Connects the app to the user's Google account, where the tickets and recipes are mirrored. */
@@ -42,7 +42,7 @@ export function SyncPanel() {
         <>
           <Text style={styles.detail}>
             {state.status === 'syncing' && 'Synchronisation…'}
-            {state.status === 'idle' && `Synchronisé${last ? ` à ${last}` : ''}.`}
+            {state.status === 'idle' && `Synchronisé avec « ${SHEET_NAME} »${last ? ` à ${last}` : ''}.`}
             {state.status === 'error' && `Échec : ${state.error}`}
             {state.status === 'off' && 'Connecté.'}
           </Text>
@@ -52,7 +52,7 @@ export function SyncPanel() {
       ) : (
         <>
           <Text style={styles.detail}>
-            Tes tickets et tes recettes sont copiés dans un classeur « ScanChef » de ton compte Google. ScanChef ne voit
+            Tes tickets et tes recettes sont copiés dans un classeur « {SHEET_NAME} » de ton compte Google. ScanChef ne voit
             aucun autre fichier.
           </Text>
           <Button label="Se connecter avec Google" onPress={() => void connect()} />

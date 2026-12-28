@@ -165,6 +165,21 @@ test('a Google error says what Google said', async () => {
   await assert.rejects(createSheets(async () => 'token', fetcher, phone).sync(), /403.*Sheets API has not been used/);
 });
 
+test('a trial build ignores the main workbook it remembered and uses its own', async () => {
+  const google = fakeGoogle();
+  const phone = memory();
+  phone.set(SHEET_ID_KEY, 'main-book');
+  phone.set('purchases', JSON.stringify([purchase]));
+  phone.set(META_KEY, JSON.stringify({ purchases: 1 }));
+  const urls: string[] = [];
+  const fetcher: Fetcher = (url, init) => (urls.push(decodeURIComponent(url)), google.fetcher(url, init));
+  await createSheets(async () => 'token', fetcher, phone, 'ScanChef-PR').sync();
+  assert.ok(urls.some((url) => url.includes("name='ScanChef-PR'")));
+  assert.ok(!google.calls.some((call) => call.includes('main-book')));
+  assert.equal(phone.get(`${SHEET_ID_KEY}:ScanChef-PR`), 'book');
+  assert.equal(phone.get(SHEET_ID_KEY), 'main-book');
+});
+
 function loadMetaOf(phone: Phone) {
   return JSON.parse(phone.get(META_KEY) ?? '{}');
 }

@@ -157,7 +157,15 @@ export class SheetsError extends Error {
   }
 }
 
-export function createSheets(token: () => Promise<string>, fetcher: Fetcher, phone: Phone) {
+export function createSheets(
+  token: () => Promise<string>,
+  fetcher: Fetcher,
+  phone: Phone,
+  title = SHEET_TITLE
+) {
+  // A trial build has its own workbook. Its own key too: an earlier trial build remembered the main one.
+  const idKey = title === SHEET_TITLE ? SHEET_ID_KEY : `${SHEET_ID_KEY}:${title}`;
+
   async function call<T>(url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
     const response = await fetcher(url, {
       method: init.method ?? 'GET',
@@ -180,10 +188,10 @@ export function createSheets(token: () => Promise<string>, fetcher: Fetcher, pho
 
   /** The workbook of this account: the one remembered, else the one found in Drive, else a new one. */
   async function workbook(): Promise<string> {
-    const known = phone.get(SHEET_ID_KEY);
+    const known = phone.get(idKey);
     if (known) return known;
     const q = encodeURIComponent(
-      `name='${SHEET_TITLE}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`
+      `name='${title}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`
     );
     const found = await call<{ files?: { id: string }[] }>(`${DRIVE}?q=${q}&fields=files(id)&orderBy=createdTime`);
     const id =
@@ -191,10 +199,10 @@ export function createSheets(token: () => Promise<string>, fetcher: Fetcher, pho
       (
         await call<{ spreadsheetId: string }>(SHEETS, {
           method: 'POST',
-          body: { properties: { title: SHEET_TITLE }, sheets: tabs.map((title) => ({ properties: { title } })) },
+          body: { properties: { title }, sheets: tabs.map((tab) => ({ properties: { title: tab } })) },
         })
       ).spreadsheetId;
-    phone.set(SHEET_ID_KEY, id);
+    phone.set(idKey, id);
     return id;
   }
 
@@ -243,7 +251,7 @@ export function createSheets(token: () => Promise<string>, fetcher: Fetcher, pho
     } catch (error) {
       // The remembered workbook was deleted or is no longer reachable: look for another one.
       if (retry && error instanceof SheetsError && (error.status === 404 || error.status === 403)) {
-        phone.set(SHEET_ID_KEY, '');
+        phone.set(idKey, '');
         return sync(false);
       }
       throw error;
