@@ -87,6 +87,7 @@ export default function App() {
   const [reading, setReading] = useState<Reading | null>(null);
   // The latest list, for photos that finish reading after the screen has moved on.
   const latest = useRef<Reading | null>(null);
+  const latestSearch = useRef(0);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
@@ -127,15 +128,18 @@ export default function App() {
     [online, have]
   );
 
-  async function search() {
+  async function search(ingredients: Iterable<string>) {
+    // Only the latest search may answer: saving a list starts one by itself.
+    const run = ++latestSearch.current;
     setSearching(true);
     setOnlineError(null);
     try {
-      setOnline(await searchOnline(have));
+      const found = await searchOnline(ingredients);
+      if (run === latestSearch.current) setOnline(found);
     } catch (error) {
-      setOnlineError(`Recherche impossible : ${describe(error)}`);
+      if (run === latestSearch.current) setOnlineError(`Recherche impossible : ${describe(error)}`);
     } finally {
-      setSearching(false);
+      if (run === latestSearch.current) setSearching(false);
     }
   }
 
@@ -266,7 +270,10 @@ export default function App() {
     update({ ...reading, items: reading.items.map((old, i) => (i === index ? { ...old, quantity } : old)) });
   }
 
-  /** Keeps the list as a purchase, then clears it from the screen. */
+  /**
+   * Keeps the list as a purchase, clears it from the screen, then looks for recipes with
+   * what is now in the cupboards.
+   */
   function saveList() {
     if (!reading || reading.items.length === 0) return;
     const { items, ignored, discounts, total } = reading;
@@ -283,9 +290,14 @@ export default function App() {
       savePurchases(next);
       setPurchases(next);
       closeList();
-      setNotice(
-        `Liste enregistrée : ${items.length} produit${items.length > 1 ? 's' : ''}.`
-      );
+      setNotice(`Liste enregistrée : ${items.length} produit${items.length > 1 ? 's' : ''}.`);
+      // The search only takes the first few ingredients: those just bought go first.
+      const left = stockOf(next, cooked).map((line) => line.id);
+      const fresh = items.flatMap((item) => (item.cooking ? (ingredientOf(item.name) ?? []) : []));
+      const wanted = new Set([...fresh.filter((id) => left.includes(id)), ...left, ...home]);
+      if (wanted.size === 0) return;
+      setTab('recipes');
+      search(wanted);
     });
   }
 
@@ -558,12 +570,13 @@ export default function App() {
             header={
               have.size > 0 ? (
                 <View style={styles.header}>
+                  {notice && <Text style={styles.owned}>{notice}</Text>}
                   <FilterBar
                     selected={filter}
                     lists={[fromWeb, ready, incomplete]}
                     onSelect={setFilter}
                   />
-                  <Button label="Chercher en ligne" onPress={search} disabled={searching} />
+                  <Button label="Chercher en ligne" onPress={() => search(have)} disabled={searching} />
                   <Text style={styles.detail}>
                     Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
                   </Text>

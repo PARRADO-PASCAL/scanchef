@@ -49,7 +49,7 @@ To rebuild it after a change, download `metro-chef-recipes.json` from that page,
 
 ## Online search
 
-`src/online.ts` searches the [Wikibooks cookbook](https://fr.wikibooks.org/wiki/Livre_de_cuisine) in French (CC BY-SA 4.0), when the user asks. Only ingredient names are sent. The tests use a made-up page: the real format still has to be checked on a phone.
+`src/online.ts` searches the [Wikibooks cookbook](https://fr.wikibooks.org/wiki/Livre_de_cuisine) in French (CC BY-SA 4.0), when a list is saved or when the user asks. Only ingredient names are sent. The tests use a made-up page: the real format still has to be checked on a phone.
 
 ## Publish a version
 
