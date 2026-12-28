@@ -238,17 +238,20 @@ export default function App() {
     ]);
   }
 
+  /** Empties the current list from the screen and from the phone's storage. */
+  function closeList() {
+    latest.current = null;
+    setReading(null);
+    setEditing(null);
+    setShowAside(false);
+    setOnline(null);
+    setMessage(null);
+    setNotice(null);
+    store(clearReceipt);
+  }
+
   function startOver() {
-    confirmDiscard('Nouvelle liste', () => {
-      latest.current = null;
-      setReading(null);
-      setEditing(null);
-      setShowAside(false);
-      setOnline(null);
-      setMessage(null);
-      setNotice(null);
-      store(clearReceipt);
-    });
+    confirmDiscard('Nouvelle liste', closeList);
   }
 
   function setQuantity(index: number, quantity: number) {
@@ -256,7 +259,10 @@ export default function App() {
     update({ ...reading, items: reading.items.map((old, i) => (i === index ? { ...old, quantity } : old)) });
   }
 
-  /** Keeps the list as a purchase; saving again updates the same purchase. */
+  /**
+   * Keeps the list as a purchase, then clears it from the screen.
+   * Saving a reopened list updates the same purchase.
+   */
   function saveList() {
     if (!reading || reading.items.length === 0) return;
     const id = reading.savedId ?? String(Date.now());
@@ -267,7 +273,7 @@ export default function App() {
     store(() => {
       savePurchases(next);
       setPurchases(next);
-      update({ ...reading, savedId: id });
+      closeList();
       setNotice(
         `${earlier ? 'Liste mise à jour' : 'Liste enregistrée'} : ${items.length} produit${items.length > 1 ? 's' : ''}.`
       );
