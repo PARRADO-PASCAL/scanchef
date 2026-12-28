@@ -48,6 +48,18 @@ export const DATASETS: Dataset[] = [
     summary: (c) => [c.id, day(c.date), c.recipeId, c.times],
   },
   {
+    key: 'pantry',
+    tab: 'placards',
+    columns: ['ingredient', 'quantite'],
+    summary: (line) => [
+      line.name,
+      [
+        ...line.totals.map((t: { amount: number; unit: string }) => `${t.amount} ${t.unit}`),
+        ...(line.unknown > 0 ? [`${line.unknown} article(s) sans poids`] : []),
+      ].join(' + '),
+    ],
+  },
+  {
     key: 'at-home',
     tab: 'a_la_maison',
     columns: ['ingredient'],

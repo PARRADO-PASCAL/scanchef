@@ -51,3 +51,23 @@ export function stockOf(lists: List[], cooked: Cooking[] = []): StockLine[] {
     .filter(({ totals, unknown }) => totals.length > 0 || unknown > 0)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
+
+/** The recipe id of a hand correction, kept with the cooked recipes so that both are replayed together. */
+export const CORRECTION = 'correction';
+
+/** What brings a line to the quantities typed by hand, or null when nothing changes. */
+export function correctionOf(
+  line: StockLine,
+  wanted: Partial<Record<StockUnit, number>>,
+  now = new Date()
+): Cooking | null {
+  const held: { unit: StockUnit; amount: number }[] = [...line.totals];
+  if (line.unknown > 0) held.push({ unit: 'article', amount: line.unknown });
+  const used = held.flatMap(({ unit, amount }) => {
+    const target = wanted[unit];
+    const taken = target === undefined ? 0 : Math.round((amount - target) * 1000) / 1000;
+    return taken === 0 ? [] : [{ id: line.id, unit, amount: taken }];
+  });
+  if (used.length === 0) return null;
+  return { id: String(now.getTime()), date: now.toISOString(), recipeId: CORRECTION, times: 1, used };
+}
