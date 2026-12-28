@@ -24,6 +24,7 @@ import { itemFromRow, rescueLearned } from './src/learn';
 import { categoryEmoji, ingredientEmoji } from './src/look';
 import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
+import { Pantry } from './src/PantryScreen';
 import { createItem, formatSize, parseReceipt, type ReceiptItem, type Size } from './src/parseReceipt';
 import { describe, pickPhotos, readRows } from './src/readPhoto';
 import {
@@ -42,6 +43,7 @@ import {
   loadFavourites,
   loadOnlineFavourites,
   loadPurchases,
+  refreshPantry,
   loadReceipt,
   saveAtHome,
   saveCooked,
@@ -52,7 +54,7 @@ import {
   type Purchase,
   type Reading,
 } from './src/storage';
-import { stockOf, type Cooking, type StockLine, type Used } from './src/stock';
+import { stockOf, type Cooking, type Used } from './src/stock';
 import { SyncPanel } from './src/SyncPanel';
 import { onSyncedData, syncNow } from './src/sync';
 import { Button, card, colors, Tile } from './src/ui';
@@ -70,9 +72,10 @@ const FILTERS: { value: MissingFilter; label: string; title: string }[] = [
   { value: 2, label: 'Manque 2', title: 'Il manque deux ingrédients' },
 ];
 
-type Tab = 'shopping' | 'recipes' | 'favourites';
+type Tab = 'shopping' | 'pantry' | 'recipes' | 'favourites';
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'shopping', label: 'Courses', icon: '🧾' },
+  { tab: 'pantry', label: 'Placards', icon: '🫙' },
   { tab: 'recipes', label: 'Recettes', icon: '🍳' },
   { tab: 'favourites', label: 'Favoris', icon: '❤️' },
 ];
@@ -96,6 +99,7 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState<Recipe | null>(null);
   const [showAside, setShowAside] = useState(false);
+  const [showLists, setShowLists] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -207,6 +211,7 @@ export default function App() {
       setKept(loadOnlineFavourites());
       setPurchases(loadPurchases());
       setCooked(loadCooked());
+      refreshPantry();
       latest.current = loadReceipt();
       setReading(latest.current);
     });
@@ -284,6 +289,7 @@ export default function App() {
     confirmDiscard('Rouvrir cette liste', () => {
       const { id, items, ignored, discounts, total } = purchase;
       update({ items, ignored, discounts, total, rows: [], savedId: id });
+      setTab('shopping');
       setShowAside(false);
       setOnline(null);
       setMessage(null);
@@ -559,9 +565,21 @@ export default function App() {
               />
             )}
             {reading && <Button secondary label="Nouvelle liste" onPress={startOver} disabled={busy} />}
+          </ScrollView>
+        )}
+        {tab === 'pantry' && (
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <Text style={styles.section}>Dans mes placards ({stock.length})</Text>
+            <Pantry stock={stock} onCorrect={(correction) => keepCooked([...cooked, correction])} />
             {purchases.length > 0 && (
+              <Button
+                secondary
+                label={`${showLists ? 'Masquer' : 'Voir'} mes listes enregistrées (${purchases.length})`}
+                onPress={() => setShowLists(!showLists)}
+              />
+            )}
+            {showLists && purchases.length > 0 && (
               <View style={styles.stack}>
-                <Text style={styles.section}>Courses enregistrées ({purchases.length})</Text>
                 {purchases.map((purchase) => (
                   <View key={purchase.id} style={styles.item}>
                     <View style={styles.itemText}>
@@ -595,7 +613,6 @@ export default function App() {
             header={
               have.size > 0 ? (
                 <View style={styles.header}>
-                  <StockList stock={stock} />
                   <FilterBar
                     selected={filter}
                     lists={[fromWeb, ready, incomplete]}
@@ -706,33 +723,6 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
     >
       <Text style={styles.linkText}>Ajouter</Text>
     </Pressable>
-  );
-}
-
-/** What the lists add up to, folded until asked for. */
-function StockList({ stock }: { stock: StockLine[] }) {
-  const [shown, setShown] = useState(false);
-  if (stock.length === 0) return null;
-  return (
-    <View style={styles.header}>
-      <Button
-        secondary
-        label={`${shown ? 'Masquer' : 'Voir'} mes ingrédients (${stock.length})`}
-        onPress={() => setShown(!shown)}
-      />
-      {shown &&
-        stock.map(({ id, name, totals, unknown }) => (
-          <View key={id} style={styles.item}>
-            <Text style={styles.tabEmoji}>{ingredientEmoji(id)}</Text>
-            <Text style={[styles.name, styles.itemText]}>{name}</Text>
-            <Text style={styles.detail}>
-              {[...totals.map(formatSize), unknown > 0 && `${showNumber(unknown)} sans poids`]
-                .filter(Boolean)
-                .join(' + ')}
-            </Text>
-          </View>
-        ))}
-    </View>
   );
 }
 
