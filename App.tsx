@@ -502,7 +502,13 @@ export default function App() {
             )}
             <Button secondary label="Ajouter un produit manquant" onPress={() => setAdding(true)} disabled={busy} />
             {purchases.length > 0 && bought.size > 0 && (
-              <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
+              <Button
+                label="Voir les recettes"
+                onPress={() => {
+                  setTab('recipes');
+                  search(have);
+                }}
+              />
             )}
             {reading && <TotalCheck reading={reading} />}
             {reading && reading.items.length > 0 && (
