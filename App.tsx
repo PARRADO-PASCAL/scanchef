@@ -72,11 +72,12 @@ const FILTERS: { value: MissingFilter; label: string; title: string }[] = [
   { value: 2, label: 'Manque 2', title: 'Il manque deux ingrédients' },
 ];
 
-type Tab = 'shopping' | 'pantry' | 'recipes';
+type Tab = 'shopping' | 'pantry' | 'recipes' | 'favourites';
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'shopping', label: 'Courses', icon: '🧾' },
   { tab: 'pantry', label: 'Placards', icon: '🫙' },
   { tab: 'recipes', label: 'Recettes', icon: '🍳' },
+  { tab: 'favourites', label: 'Favoris', icon: '❤️' },
 ];
 
 const euros = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
@@ -565,54 +566,60 @@ export default function App() {
             <SyncPanel />
           </ScrollView>
         )}
-        {tab === 'recipes' && (
+        {tab === 'recipes' && purchases.length === 0 && (
+          <Text style={[styles.hint, styles.content]}>
+            Enregistre d'abord une liste de courses pour consulter les recettes.
+          </Text>
+        )}
+        {tab === 'recipes' && purchases.length > 0 && (
           <RecipeList
             header={
-              <View style={styles.header}>
-                {notice && <Text style={styles.owned}>{notice}</Text>}
-                {have.size > 0 ? (
-                  <>
-                    <FilterBar selected={filter} lists={[fromWeb, ready, incomplete]} onSelect={setFilter} />
-                    <Button label="Chercher en ligne" onPress={() => search(have)} disabled={searching} />
-                    <Text style={styles.detail}>
-                      Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
-                    </Text>
-                  </>
-                ) : (
-                  <Text style={styles.hint}>Enregistre une liste de courses pour chercher des recettes.</Text>
-                )}
-                {searching && <ActivityIndicator />}
-                {onlineError && <Text style={styles.message}>{onlineError}</Text>}
-                {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
-              </View>
+              have.size > 0 ? (
+                <View style={styles.header}>
+                  {notice && <Text style={styles.owned}>{notice}</Text>}
+                  <FilterBar
+                    selected={filter}
+                    lists={[fromWeb, ready, incomplete]}
+                    onSelect={setFilter}
+                  />
+                  <Button label="Chercher en ligne" onPress={() => search(have)} disabled={searching} />
+                  <Text style={styles.detail}>
+                    Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
+                  </Text>
+                  {searching && <ActivityIndicator />}
+                  {onlineError && <Text style={styles.message}>{onlineError}</Text>}
+                  {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
+                </View>
+              ) : null
             }
-            sections={[
-              {
-                title: `Mes recettes favorites (${saved.length})`,
-                note: saved.length === 0 ? 'Ouvre une recette et touche « Ajouter aux favoris ».' : undefined,
-                data: saved,
-              },
-              ...(have.size === 0
-                ? []
-                : filter === null
-                  ? [
-                      ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
-                      ...(ready.length + incomplete.length === 0
-                        ? [{ note: "Aucune recette n'utilise les ingrédients de tes placards.", title: 'Recettes', data: [] }]
-                        : [
-                            {
-                              title: `Réalisables maintenant (${ready.length})`,
-                              note:
-                                ready.length === 0
-                                  ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
-                                  : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
-                              data: ready,
-                            },
-                            { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
-                          ]),
-                    ]
-                  : filteredSections(filter, fromWeb, [...ready, ...incomplete])),
-            ]}
+            sections={
+              filter === null
+                ? [
+                    ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
+                    ...(ready.length + incomplete.length === 0
+                      ? []
+                      : [
+                          {
+                            title: `Réalisables maintenant (${ready.length})`,
+                            note:
+                              ready.length === 0
+                                ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
+                                : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
+                            data: ready,
+                          },
+                          { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
+                        ]),
+                  ]
+                : filteredSections(filter, fromWeb, [...ready, ...incomplete])
+            }
+            empty="Aucune recette n'utilise les ingrédients de tes listes."
+            onOpen={setOpened}
+          />
+        )}
+        {tab === 'favourites' && (
+          <RecipeList
+            sections={saved.length > 0 ? [{ data: saved }] : []}
+            empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
             onOpen={setOpened}
           />
         )}
@@ -727,23 +734,27 @@ function FilterBar(props: {
 }
 
 function RecipeList(props: {
-  header: React.ReactElement;
-  sections: { title: string; note?: string; data: Suggestion[] }[];
+  header?: React.ReactElement | null;
+  sections: { title?: string; note?: string; data: Suggestion[] }[];
+  empty: string;
   onOpen: (recipe: Recipe) => void;
 }) {
   return (
     <SectionList
       sections={props.sections}
       stickySectionHeadersEnabled={false}
-      ListHeaderComponent={props.header}
+      ListHeaderComponent={props.header ?? undefined}
       keyExtractor={({ recipe }) => recipe.id}
       contentContainerStyle={styles.list}
-      renderSectionHeader={({ section }) => (
-        <View style={styles.header}>
-          <Text style={styles.section}>{section.title}</Text>
-          {section.note && <Text style={styles.detail}>{section.note}</Text>}
-        </View>
-      )}
+      ListEmptyComponent={<Text style={styles.hint}>{props.empty}</Text>}
+      renderSectionHeader={({ section }) =>
+        section.title ? (
+          <View style={styles.header}>
+            <Text style={styles.section}>{section.title}</Text>
+            {section.note && <Text style={styles.detail}>{section.note}</Text>}
+          </View>
+        ) : null
+      }
       renderItem={({ item: { recipe, missing } }) => (
         <Pressable
           accessibilityRole="button"
