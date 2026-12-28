@@ -72,18 +72,19 @@ const FILTERS: { value: MissingFilter; label: string; title: string }[] = [
   { value: 2, label: 'Manque 2', title: 'Il manque deux ingrédients' },
 ];
 
-type Tab = 'shopping' | 'pantry' | 'recipes' | 'favourites';
+type Tab = 'shopping' | 'pantry' | 'recipes';
+type RecipeView = 'search' | 'favourites';
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'shopping', label: 'Courses', icon: '🧾' },
   { tab: 'pantry', label: 'Placards', icon: '🫙' },
   { tab: 'recipes', label: 'Recettes', icon: '🍳' },
-  { tab: 'favourites', label: 'Favoris', icon: '❤️' },
 ];
 
 const euros = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('shopping');
+  const [recipeView, setRecipeView] = useState<RecipeView>('search');
   const [reading, setReading] = useState<Reading | null>(null);
   // The latest list, for photos that finish reading after the screen has moved on.
   const latest = useRef<Reading | null>(null);
@@ -127,6 +128,11 @@ export default function App() {
         .sort((a, b) => a.missing.length - b.missing.length || b.owned - a.owned),
     [online, have]
   );
+
+  function showSearch() {
+    setTab('recipes');
+    setRecipeView('search');
+  }
 
   async function search(ingredients: Iterable<string>) {
     // Only the latest search may answer: saving a list starts one by itself.
@@ -296,7 +302,7 @@ export default function App() {
       const fresh = items.flatMap((item) => (item.cooking ? (ingredientOf(item.name) ?? []) : []));
       const wanted = new Set([...fresh.filter((id) => left.includes(id)), ...left, ...home]);
       if (wanted.size === 0) return;
-      setTab('recipes');
+      showSearch();
       search(wanted);
     });
   }
@@ -505,7 +511,7 @@ export default function App() {
               <Button
                 label="Voir les recettes"
                 onPress={() => {
-                  setTab('recipes');
+                  showSearch();
                   search(have);
                 }}
               />
@@ -566,62 +572,67 @@ export default function App() {
             <SyncPanel />
           </ScrollView>
         )}
-        {tab === 'recipes' && purchases.length === 0 && (
-          <Text style={[styles.hint, styles.content]}>
-            Enregistre d'abord une liste de courses pour consulter les recettes.
-          </Text>
-        )}
-        {tab === 'recipes' && purchases.length > 0 && (
-          <RecipeList
-            header={
-              have.size > 0 ? (
-                <View style={styles.header}>
-                  {notice && <Text style={styles.owned}>{notice}</Text>}
-                  <FilterBar
-                    selected={filter}
-                    lists={[fromWeb, ready, incomplete]}
-                    onSelect={setFilter}
-                  />
-                  <Button label="Chercher en ligne" onPress={() => search(have)} disabled={searching} />
-                  <Text style={styles.detail}>
-                    Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
-                  </Text>
-                  {searching && <ActivityIndicator />}
-                  {onlineError && <Text style={styles.message}>{onlineError}</Text>}
-                  {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
-                </View>
-              ) : null
-            }
-            sections={
-              filter === null
-                ? [
-                    ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
-                    ...(ready.length + incomplete.length === 0
-                      ? []
-                      : [
-                          {
-                            title: `Réalisables maintenant (${ready.length})`,
-                            note:
-                              ready.length === 0
-                                ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
-                                : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
-                            data: ready,
-                          },
-                          { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
-                        ]),
-                  ]
-                : filteredSections(filter, fromWeb, [...ready, ...incomplete])
-            }
-            empty="Aucune recette n'utilise les ingrédients de tes listes."
-            onOpen={setOpened}
-          />
-        )}
-        {tab === 'favourites' && (
-          <RecipeList
-            sections={saved.length > 0 ? [{ data: saved }] : []}
-            empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
-            onOpen={setOpened}
-          />
+        {tab === 'recipes' && (
+          <>
+            <RecipeViews selected={recipeView} favourites={saved.length} onSelect={setRecipeView} />
+            {recipeView === 'favourites' ? (
+              <RecipeList
+                key="favourites"
+                sections={saved.length > 0 ? [{ data: saved }] : []}
+                empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
+                onOpen={setOpened}
+              />
+            ) : purchases.length === 0 ? (
+              <Text style={[styles.hint, styles.content]}>
+                Enregistre d'abord une liste de courses pour chercher des recettes.
+              </Text>
+            ) : (
+              <RecipeList
+                key="search"
+                header={
+                  have.size > 0 ? (
+                    <View style={styles.header}>
+                      {notice && <Text style={styles.owned}>{notice}</Text>}
+                      <FilterBar
+                        selected={filter}
+                        lists={[fromWeb, ready, incomplete]}
+                        onSelect={setFilter}
+                      />
+                      <Button label="Chercher en ligne" onPress={() => search(have)} disabled={searching} />
+                      <Text style={styles.detail}>
+                        Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
+                      </Text>
+                      {searching && <ActivityIndicator />}
+                      {onlineError && <Text style={styles.message}>{onlineError}</Text>}
+                      {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
+                    </View>
+                  ) : null
+                }
+                sections={
+                  filter === null
+                    ? [
+                        ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
+                        ...(ready.length + incomplete.length === 0
+                          ? []
+                          : [
+                              {
+                                title: `Réalisables maintenant (${ready.length})`,
+                                note:
+                                  ready.length === 0
+                                    ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
+                                    : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
+                                data: ready,
+                              },
+                              { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
+                            ]),
+                      ]
+                    : filteredSections(filter, fromWeb, [...ready, ...incomplete])
+                }
+                empty="Aucune recette n'utilise les ingrédients de tes listes."
+                onOpen={setOpened}
+              />
+            )}
+          </>
         )}
 
         </View>
@@ -702,6 +713,32 @@ function filteredSections(filter: MissingFilter, fromWeb: Suggestion[], local: S
       data: found,
     },
   ];
+}
+
+/** The two halves of the recipes tab: looking for recipes, and the ones kept. */
+function RecipeViews(props: { selected: RecipeView; favourites: number; onSelect: (view: RecipeView) => void }) {
+  const views: { view: RecipeView; label: string }[] = [
+    { view: 'search', label: '🔎 Recherche' },
+    { view: 'favourites', label: `❤️ Mes favoris (${props.favourites})` },
+  ];
+  return (
+    <View style={styles.views}>
+      {views.map(({ view, label }) => {
+        const on = props.selected === view;
+        return (
+          <Pressable
+            key={view}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={[styles.view, on && styles.viewOn]}
+            onPress={() => props.onSelect(view)}
+          >
+            <Text style={[styles.viewText, on && styles.viewTextOn]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 /** One choice at a time; each chip says how many recipes it shows. */
@@ -916,6 +953,19 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, color: colors.muted },
   owned: { fontSize: 14, fontWeight: '600', color: colors.green },
   missing: { fontSize: 14, color: colors.alert },
+  views: {
+    flexDirection: 'row',
+    gap: 4,
+    margin: 16,
+    marginBottom: 0,
+    padding: 4,
+    borderRadius: 16,
+    backgroundColor: colors.line,
+  },
+  view: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
+  viewOn: { backgroundColor: colors.card },
+  viewText: { fontSize: 15, fontWeight: '700', color: colors.muted },
+  viewTextOn: { color: colors.forest },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filter: {
     minHeight: 44,
