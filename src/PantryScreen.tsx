@@ -12,6 +12,8 @@ const UNIT_LABEL: Record<StockUnit, string> = { g: 'g', ml: 'ml', piece: 'pièce
 const heldBy = ({ totals, unknown }: StockLine): { unit: StockUnit; amount: number }[] =>
   unknown > 0 ? [...totals, { unit: 'article', amount: unknown }] : totals;
 
+const keyOf = ({ id, product }: StockLine) => `${id} ${product}`;
+
 type Props = { stock: StockLine[]; onCorrect: (correction: Cooking) => void };
 
 /** What is left in the cupboards: the saved lists, less what was cooked, corrected by hand. */
@@ -19,9 +21,9 @@ export function Pantry({ stock, onCorrect }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [typed, setTyped] = useState<Partial<Record<StockUnit, string>>>({});
 
-  function open(id: string) {
+  function open(key: string) {
     setTyped({});
-    setEditing(editing === id ? null : id);
+    setEditing(editing === key ? null : key);
   }
 
   function apply(line: StockLine, wanted: Partial<Record<StockUnit, number>>) {
@@ -61,12 +63,12 @@ export function Pantry({ stock, onCorrect }: Props) {
   return (
     <View style={styles.stack}>
       {stock.map((line) => (
-        <View key={line.id} style={styles.line}>
+        <View key={keyOf(line)} style={styles.line}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Corriger ${line.name}`}
             style={styles.top}
-            onPress={() => open(line.id)}
+            onPress={() => open(keyOf(line))}
           >
             <Tile emoji={ingredientEmoji(line.id)} />
             <View style={styles.text}>
@@ -79,7 +81,7 @@ export function Pantry({ stock, onCorrect }: Props) {
             </View>
             <Text style={styles.pencil}>✏️</Text>
           </Pressable>
-          {editing === line.id && (
+          {editing === keyOf(line) && (
             <View style={styles.form}>
               {heldBy(line).map(({ unit, amount }) => (
                 <View key={unit} style={styles.entry}>

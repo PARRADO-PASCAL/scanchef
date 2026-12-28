@@ -4,7 +4,7 @@ The app reads a photo of a till receipt, keeps only what can be cooked, then sug
 
 Recipes use everything available: the saved shopping lists added together (`src/stock.ts`). The recipes tab has two views, "Recherche" and "Mes favoris"; the search opens once a list is saved.
 
-The "Placards" tab shows what is left: the saved lists, less what was cooked. A quantity can be corrected or an ingredient removed by hand; the correction is kept with the cooked recipes. Saved lists are not shown again: they only feed this tab. A copy of the content goes to the "placards" tab of the Google sheet.
+The "Placards" tab shows what is left: the saved lists, less what was cooked. There is one line per product (pesto rosso and pesto verde are two), and a recipe asking for the ingredient matches either. A quantity can be corrected or a product removed by hand; the correction is kept with the cooked recipes. Saved lists are not shown again: they only feed this tab. A copy of the content goes to the "placards" tab of the Google sheet.
 
 "J'ai réalisé cette recette", on any recipe, asks how many times it was made, proposes what to take out of the stock and lets the user correct it (`src/consume.ts`). A quantity whose unit differs from the stock is left empty. The saved lists are not changed, and the last time can be undone.
 

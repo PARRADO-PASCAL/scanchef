@@ -1,5 +1,4 @@
 /** What cooking a recipe takes out of the stock. */
-import { displayName } from './ingredients.ts';
 import type { Size } from './parseReceipt.ts';
 import type { Recipe } from './recipes.ts';
 import type { StockLine, StockUnit, Used } from './stock.ts';
@@ -30,6 +29,7 @@ export function amountOf(text: string): Size | null {
 
 export type UseRow = {
   id: string;
+  product: string;
   name: string;
   unit: StockUnit;
   /** What the stock holds in this unit. */
@@ -40,9 +40,11 @@ export type UseRow = {
   lines: string[];
 };
 
-/** One row per ingredient and unit in stock that the recipe uses, made `times` times. */
+/** One row per product and unit in stock that the recipe uses, made `times` times. */
 export function planUse(recipe: Recipe, stock: StockLine[], times: number): UseRow[] {
-  return stock.flatMap(({ id, totals, unknown }) => {
+  // What is still to be taken, shared between the products of one ingredient.
+  const left = new Map<string, number>();
+  return stock.flatMap(({ id, product, name, totals, unknown }) => {
     const lines = recipe.ingredients.filter((line) => line.id === id).map((line) => line.text);
     if (lines.length === 0) return [];
     const needs = lines.map(amountOf);
@@ -50,12 +52,20 @@ export function planUse(recipe: Recipe, stock: StockLine[], times: number): UseR
     if (unknown > 0) buckets.push({ unit: 'article', amount: unknown });
     return buckets.map(({ unit, amount: available }) => {
       const sum = needs.reduce((total, need) => total + (need?.unit === unit ? need.amount : 0), 0);
-      const amount = sum > 0 ? Math.min(round(sum * times), available) : null;
-      return { id, name: displayName(id), unit, available, amount, lines };
+      let amount: number | null = null;
+      if (sum > 0) {
+        const key = `${id} ${unit}`;
+        const wanted = left.get(key) ?? round(sum * times);
+        amount = Math.min(wanted, available);
+        left.set(key, round(wanted - amount));
+      }
+      return { id, product, name, unit, available, amount, lines };
     });
   });
 }
 
-export function usedFrom(rows: { id: string; unit: StockUnit; amount: number | null }[]): Used[] {
-  return rows.flatMap(({ id, unit, amount }) => (amount && amount > 0 ? [{ id, unit, amount }] : []));
+export function usedFrom(rows: { id: string; product: string; unit: StockUnit; amount: number | null }[]): Used[] {
+  return rows.flatMap(({ id, product, unit, amount }) =>
+    amount && amount > 0 ? [{ id, product, unit, amount }] : []
+  );
 }

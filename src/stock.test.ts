@@ -36,3 +36,19 @@ test('typing the same quantity corrects nothing', () => {
   const [line] = stockOf([{ items: [item('TOMATE 500G')] }]);
   assert.equal(correctionOf(line, { g: 500 }), null);
 });
+
+test('two products of one ingredient stay apart', () => {
+  const lists = [{ date: '2026-01-01', items: [item('PESTO ROSSO 140G'), item('PESTO VERDE 140G')] }];
+  assert.deepEqual(
+    stockOf(lists).map(({ id, name, totals }) => [id, name, totals[0].amount]),
+    [['pesto', 'Pesto rosso', 140], ['pesto', 'Pesto verde', 140]]
+  );
+});
+
+test('what an earlier version recorded without a product is taken from one after the other', () => {
+  const lists = [{ date: '2026-01-01', items: [item('PESTO ROSSO 140G'), item('PESTO VERDE 140G')] }];
+  const cooked = [
+    { id: 'm', date: '2026-01-02', recipeId: 'r', times: 1, used: [{ id: 'pesto', unit: 'g' as const, amount: 200 }] },
+  ];
+  assert.deepEqual(stockOf(lists, cooked).map(({ name, totals }) => [name, totals[0].amount]), [['Pesto verde', 80]]);
+});
