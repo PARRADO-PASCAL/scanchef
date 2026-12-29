@@ -1,7 +1,7 @@
 /** Products whose content is unknown: a recipe cannot take grams out of them until it is given. */
 import { ingredientOf } from './ingredients.ts';
 import type { ReceiptItem, Size } from './parseReceipt.ts';
-import type { Cooking, Used } from './stock.ts';
+import { productKey, type Cooking, type Used } from './stock.ts';
 
 export type Unsized = { id: string; label: string; name: string };
 
@@ -39,11 +39,12 @@ export function restate(cooked: Cooking[], lists: List[], product: Unsized, size
   return cooked.map((meal) => ({
     ...meal,
     used: meal.used.flatMap((used): Used[] => {
-      if (used.id !== product.id || used.unit !== 'article') return [used];
+      const other = used.product !== undefined && used.product !== productKey(product.name);
+      if (used.id !== product.id || used.unit !== 'article' || other) return [used];
       const moved = Math.min(used.amount, articles);
       if (moved <= 0) return [used];
       articles -= moved;
-      const converted: Used = { id: used.id, unit: size.unit, amount: moved * size.amount };
+      const converted: Used = { id: used.id, product: used.product, unit: size.unit, amount: moved * size.amount };
       return used.amount > moved ? [{ ...used, amount: used.amount - moved }, converted] : [converted];
     }),
   }));

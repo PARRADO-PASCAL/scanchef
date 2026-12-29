@@ -62,3 +62,12 @@ test('does not take from shopping done after the recipe', () => {
   const stock = stockOf([list('3', 'FARINE 1KG')], [meal('2', [{ id: 'farine', unit: 'g', amount: 250 }])]);
   assert.deepEqual(stock[0].totals, [{ unit: 'g', amount: 1000 }]);
 });
+
+test('asks once for an ingredient held as two products', () => {
+  const recipe: Recipe = { ...crepes, ingredients: [{ text: '200 g de pesto', id: 'pesto' }] };
+  const stock = stockOf([list('1', 'PESTO ROSSO 140G', 'PESTO VERDE 140G')]);
+  assert.deepEqual(
+    planUse(recipe, stock, 1).map(({ name, amount }) => [name, amount]),
+    [['Pesto rosso', 140], ['Pesto verde', 60]]
+  );
+});

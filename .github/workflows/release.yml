@@ -96,6 +96,8 @@ jobs:
           # Public identifiers, not secrets. A pull request build has another package name,
           # so it needs its own Google client (see GOOGLE_SETUP.md).
           EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ github.event_name == 'pull_request' && vars.SCANCHEF_CLIENT_ID_PR || vars.SCANCHEF_CLIENT_ID }}
+          # A pull request build writes to its own workbook, never to the main one.
+          EXPO_PUBLIC_SHEET_TITLE: ${{ github.event_name == 'pull_request' && 'ScanChef-PR' || 'ScanChef' }}
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
       - name: Publish the release

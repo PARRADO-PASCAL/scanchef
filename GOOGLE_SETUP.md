@@ -4,6 +4,9 @@ ScanChef copies the saved receipts and recipes into a Google Sheets workbook cal
 "ScanChef" in the user's own Google account. The app only gets the `drive.file` scope:
 it sees the files it created, nothing else in the Drive.
 
+A pull request build uses a separate workbook, "ScanChef-PR" (`EXPO_PUBLIC_SHEET_TITLE`, set by the
+release workflow), so trying it never changes the main one.
+
 Client IDs are public identifiers, not secrets. Never commit a client secret: none is needed.
 
 ## Why two clients

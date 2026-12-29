@@ -3,7 +3,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { markChanged } from './sync';
 import type { ParsedReceipt } from './parseReceipt';
 import type { Recipe } from './recipes';
-import type { Cooking } from './stock';
+import { stockOf, type Cooking } from './stock';
 
 /** Everything is kept on the phone first; saving also queues a sync with Google Sheets (see sync.ts). */
 const FAVOURITES = 'favourites';
@@ -12,8 +12,9 @@ const AT_HOME = 'at-home';
 const ONLINE = 'online-favourites';
 const PURCHASES = 'purchases';
 const COOKED = 'cooked';
+const PANTRY = 'pantry';
 
-/** The list being built. savedId is set once it has been saved as a purchase. */
+/** The list being built. savedId only comes from earlier versions, which kept a saved list here. */
 export type Reading = ParsedReceipt & { rows: string[]; savedId?: string };
 
 /** A shopping list the user chose to keep: what was bought, and when. */
@@ -67,6 +68,7 @@ export function loadPurchases(): Purchase[] {
 export function savePurchases(purchases: Purchase[]) {
   Storage.setItemSync(PURCHASES, JSON.stringify(purchases));
   markChanged(PURCHASES);
+  refreshPantry();
 }
 
 export function loadCooked(): Cooking[] {
@@ -76,4 +78,16 @@ export function loadCooked(): Cooking[] {
 export function saveCooked(cooked: Cooking[]) {
   Storage.setItemSync(COOKED, JSON.stringify(cooked));
   markChanged(COOKED);
+  refreshPantry();
+}
+
+/**
+ * Keeps a copy of what is in the cupboards, for the sheet. It is always computed again from
+ * the lists and what was cooked, which stay the reference.
+ */
+export function refreshPantry() {
+  const next = JSON.stringify(stockOf(loadPurchases(), loadCooked()));
+  if (next === (Storage.getItemSync(PANTRY) ?? '[]')) return;
+  Storage.setItemSync(PANTRY, next);
+  markChanged(PANTRY);
 }

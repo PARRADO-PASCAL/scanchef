@@ -2,7 +2,9 @@
 
 The app reads a photo of a till receipt, keeps only what can be cooked, then suggests recipes ranked by what was bought. Recipes can be saved as favourites. The receipt is read on the phone: recognition with ML Kit, corrections in a SQLite database. The interface is in French.
 
-Recipes use everything available: the saved shopping lists added together (`src/stock.ts`). The recipes tab stays closed until a list is saved. Deleting a saved list removes its ingredients.
+Recipes use everything available: the saved shopping lists added together (`src/stock.ts`). The recipes tab has two views, "Recherche" and "Mes favoris"; the search opens once a list is saved.
+
+The "Placards" tab shows what is left: the saved lists, less what was cooked. There is one line per product (pesto rosso and pesto verde are two), and a recipe asking for the ingredient matches either. A quantity can be corrected or a product removed by hand; the correction is kept with the cooked recipes. Saved lists are not shown again: they only feed this tab. A copy of the content goes to the "placards" tab of the Google sheet.
 
 "J'ai réalisé cette recette", on any recipe, asks how many times it was made, proposes what to take out of the stock and lets the user correct it (`src/consume.ts`). A quantity whose unit differs from the stock is left empty. The saved lists are not changed, and the last time can be undone.
 
@@ -47,7 +49,7 @@ To rebuild it after a change, download `metro-chef-recipes.json` from that page,
 
 ## Online search
 
-`src/online.ts` searches the [Wikibooks cookbook](https://fr.wikibooks.org/wiki/Livre_de_cuisine) in French (CC BY-SA 4.0), when the user asks. Only ingredient names are sent. The tests use a made-up page: the real format still has to be checked on a phone.
+`src/online.ts` searches the [Wikibooks cookbook](https://fr.wikibooks.org/wiki/Livre_de_cuisine) in French (CC BY-SA 4.0), when a list is saved, on "Voir les recettes" or when the user asks. Only ingredient names are sent. The tests use a made-up page: the real format still has to be checked on a phone.
 
 ## Publish a version
 

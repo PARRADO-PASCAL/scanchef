@@ -4,7 +4,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { amountOf, planUse, usedFrom, type UseRow } from './consume';
 import { formatSize, type Size, type Unit } from './parseReceipt';
 import type { Recipe } from './recipes';
-import type { Cooking, StockLine, StockUnit, Used } from './stock';
+import { productKey, type Cooking, type StockLine, type StockUnit, type Used } from './stock';
 import { Button, colors } from './ui';
 import type { Unsized } from './unsized';
 
@@ -27,7 +27,7 @@ const parse = (text: string) => {
 const UNIT_LABEL: Record<StockUnit, string> = { g: 'g', ml: 'ml', piece: 'pièce(s)', article: 'article(s)' };
 const amountLabel = (amount: number, unit: StockUnit) =>
   unit === 'article' ? `${show(amount)} article(s) sans poids` : formatSize({ amount, unit });
-const keyOf = ({ id, unit }: UseRow) => `${id} ${unit}`;
+const keyOf = ({ id, product, unit }: UseRow) => `${id} ${product} ${unit}`;
 
 /** "I made this recipe": asks how many times, then what to take out of the stock. */
 export function CookedPanel({ recipe, stock, history, onCooked, onUndo, unsized, onSetSize }: Props) {
@@ -126,7 +126,7 @@ export function CookedPanel({ recipe, stock, history, onCooked, onUndo, unsized,
               </View>
               {row.unit === 'article' &&
                 unsized
-                  .filter(({ id }) => id === row.id)
+                  .filter(({ id, name }) => id === row.id && productKey(name) === row.product)
                   .map((product) => (
                     <SizeField
                       key={product.label}

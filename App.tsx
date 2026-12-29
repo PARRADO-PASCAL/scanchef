@@ -24,6 +24,7 @@ import { itemFromRow, rescueLearned } from './src/learn';
 import { categoryEmoji, ingredientEmoji } from './src/look';
 import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
+import { Pantry } from './src/PantryScreen';
 import { createItem, formatSize, parseReceipt, type ReceiptItem, type Size } from './src/parseReceipt';
 import { describe, pickPhotos, readRows } from './src/readPhoto';
 import {
@@ -42,6 +43,7 @@ import {
   loadFavourites,
   loadOnlineFavourites,
   loadPurchases,
+  refreshPantry,
   loadReceipt,
   saveAtHome,
   saveCooked,
@@ -52,7 +54,7 @@ import {
   type Purchase,
   type Reading,
 } from './src/storage';
-import { stockOf, type Cooking, type StockLine, type Used } from './src/stock';
+import { stockOf, type Cooking, type Used } from './src/stock';
 import { SyncPanel } from './src/SyncPanel';
 import { onSyncedData, syncNow } from './src/sync';
 import { Button, card, colors, Tile } from './src/ui';
@@ -70,20 +72,23 @@ const FILTERS: { value: MissingFilter; label: string; title: string }[] = [
   { value: 2, label: 'Manque 2', title: 'Il manque deux ingrédients' },
 ];
 
-type Tab = 'shopping' | 'recipes' | 'favourites';
+type Tab = 'shopping' | 'pantry' | 'recipes';
+type RecipeView = 'search' | 'favourites';
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'shopping', label: 'Courses', icon: '🧾' },
+  { tab: 'pantry', label: 'Placards', icon: '🫙' },
   { tab: 'recipes', label: 'Recettes', icon: '🍳' },
-  { tab: 'favourites', label: 'Favoris', icon: '❤️' },
 ];
 
 const euros = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('shopping');
+  const [recipeView, setRecipeView] = useState<RecipeView>('search');
   const [reading, setReading] = useState<Reading | null>(null);
   // The latest list, for photos that finish reading after the screen has moved on.
   const latest = useRef<Reading | null>(null);
+  const latestSearch = useRef(0);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [favourites, setFavourites] = useState<string[]>([]);
@@ -124,15 +129,23 @@ export default function App() {
     [online, have]
   );
 
-  async function search() {
+  function showSearch() {
+    setTab('recipes');
+    setRecipeView('search');
+  }
+
+  async function search(ingredients: Iterable<string>) {
+    // Only the latest search may answer: saving a list starts one by itself.
+    const run = ++latestSearch.current;
     setSearching(true);
     setOnlineError(null);
     try {
-      setOnline(await searchOnline(have));
+      const found = await searchOnline(ingredients);
+      if (run === latestSearch.current) setOnline(found);
     } catch (error) {
-      setOnlineError(`Recherche impossible : ${describe(error)}`);
+      if (run === latestSearch.current) setOnlineError(`Recherche impossible : ${describe(error)}`);
     } finally {
-      setSearching(false);
+      if (run === latestSearch.current) setSearching(false);
     }
   }
 
@@ -168,7 +181,7 @@ export default function App() {
           const rows = await readRows(uri);
           const parsed = rescueLearned(parseReceipt(rows), lookup);
           const merged = mergeLines(lines, { ...parsed, items: applyCorrections(parsed.items), rows });
-          lines = { ...merged.lines, savedId: lines?.savedId };
+          lines = merged.lines;
           duplicates += merged.duplicates;
         } catch (error) {
           failures.push(describe(error));
@@ -207,7 +220,11 @@ export default function App() {
       setKept(loadOnlineFavourites());
       setPurchases(loadPurchases());
       setCooked(loadCooked());
-      latest.current = loadReceipt();
+      refreshPantry();
+      // Earlier versions left a saved list on screen: it is already among the purchases.
+      const pending = loadReceipt();
+      if (pending?.savedId) clearReceipt();
+      latest.current = pending?.savedId ? null : pending;
       setReading(latest.current);
     });
     // Android may kill the app while the camera is open; recover the photo on restart.
@@ -231,24 +248,27 @@ export default function App() {
 
   /** Asks before throwing away a list that was not saved. */
   function confirmDiscard(title: string, action: () => void) {
-    if (!reading || reading.savedId || reading.items.length === 0) return action();
+    if (!reading || reading.items.length === 0) return action();
     Alert.alert(title, 'La liste en cours n\'est pas enregistrée.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Continuer', style: 'destructive', onPress: action },
     ]);
   }
 
+  /** Empties the current list from the screen and from the phone's storage. */
+  function closeList() {
+    latest.current = null;
+    setReading(null);
+    setEditing(null);
+    setShowAside(false);
+    setOnline(null);
+    setMessage(null);
+    setNotice(null);
+    store(clearReceipt);
+  }
+
   function startOver() {
-    confirmDiscard('Nouvelle liste', () => {
-      latest.current = null;
-      setReading(null);
-      setEditing(null);
-      setShowAside(false);
-      setOnline(null);
-      setMessage(null);
-      setNotice(null);
-      store(clearReceipt);
-    });
+    confirmDiscard('Nouvelle liste', closeList);
   }
 
   function setQuantity(index: number, quantity: number) {
@@ -256,51 +276,35 @@ export default function App() {
     update({ ...reading, items: reading.items.map((old, i) => (i === index ? { ...old, quantity } : old)) });
   }
 
-  /** Keeps the list as a purchase; saving again updates the same purchase. */
+  /**
+   * Keeps the list as a purchase, clears it from the screen, then looks for recipes with
+   * what is now in the cupboards.
+   */
   function saveList() {
     if (!reading || reading.items.length === 0) return;
-    const id = reading.savedId ?? String(Date.now());
-    const earlier = purchases.find((purchase) => purchase.id === id);
     const { items, ignored, discounts, total } = reading;
-    const purchase: Purchase = { id, date: earlier?.date ?? new Date().toISOString(), items, ignored, discounts, total };
-    const next = earlier ? purchases.map((p) => (p.id === id ? purchase : p)) : [purchase, ...purchases];
+    const purchase: Purchase = {
+      id: String(Date.now()),
+      date: new Date().toISOString(),
+      items,
+      ignored,
+      discounts,
+      total,
+    };
+    const next = [purchase, ...purchases];
     store(() => {
       savePurchases(next);
       setPurchases(next);
-      update({ ...reading, savedId: id });
-      setNotice(
-        `${earlier ? 'Liste mise à jour' : 'Liste enregistrée'} : ${items.length} produit${items.length > 1 ? 's' : ''}.`
-      );
+      closeList();
+      setNotice(`Liste enregistrée : ${items.length} produit${items.length > 1 ? 's' : ''}.`);
+      // The search only takes the first few ingredients: those just bought go first.
+      const left = stockOf(next, cooked).map((line) => line.id);
+      const fresh = items.flatMap((item) => (item.cooking ? (ingredientOf(item.name) ?? []) : []));
+      const wanted = new Set([...fresh.filter((id) => left.includes(id)), ...left, ...home]);
+      if (wanted.size === 0) return;
+      showSearch();
+      search(wanted);
     });
-  }
-
-  function reopen(purchase: Purchase) {
-    confirmDiscard('Rouvrir cette liste', () => {
-      const { id, items, ignored, discounts, total } = purchase;
-      update({ items, ignored, discounts, total, rows: [], savedId: id });
-      setShowAside(false);
-      setOnline(null);
-      setMessage(null);
-      setNotice(null);
-    });
-  }
-
-  function deletePurchase(purchase: Purchase) {
-    Alert.alert('Supprimer cette liste ?', formatDate(purchase.date), [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Supprimer',
-        style: 'destructive',
-        onPress: () => {
-          const next = purchases.filter((p) => p.id !== purchase.id);
-          store(() => {
-            savePurchases(next);
-            setPurchases(next);
-            if (reading?.savedId === purchase.id) update({ ...reading, savedId: undefined });
-          });
-        },
-      },
-    ]);
   }
 
   function save(index: number, item: ReceiptItem) {
@@ -504,12 +508,18 @@ export default function App() {
             )}
             <Button secondary label="Ajouter un produit manquant" onPress={() => setAdding(true)} disabled={busy} />
             {purchases.length > 0 && bought.size > 0 && (
-              <Button label="Voir les recettes" onPress={() => setTab('recipes')} />
+              <Button
+                label="Voir les recettes"
+                onPress={() => {
+                  showSearch();
+                  search(have);
+                }}
+              />
             )}
             {reading && <TotalCheck reading={reading} />}
             {reading && reading.items.length > 0 && (
               <Button
-                label={reading.savedId ? 'Mettre à jour ma liste de courses' : 'Enregistrer ma liste de courses'}
+                label="Enregistrer ma liste de courses"
                 onPress={saveList}
                 disabled={busy}
               />
@@ -553,88 +563,76 @@ export default function App() {
               />
             )}
             {reading && <Button secondary label="Nouvelle liste" onPress={startOver} disabled={busy} />}
-            {purchases.length > 0 && (
-              <View style={styles.stack}>
-                <Text style={styles.section}>Courses enregistrées ({purchases.length})</Text>
-                {purchases.map((purchase) => (
-                  <View key={purchase.id} style={styles.item}>
-                    <View style={styles.itemText}>
-                      <Text style={styles.name}>{formatDate(purchase.date)}</Text>
-                      <Text style={styles.detail}>
-                        {purchase.items.length} produit{purchase.items.length > 1 ? 's' : ''}
-                        {purchase.total !== null ? ` · ${euros(purchase.total)}` : ''}
-                        {reading?.savedId === purchase.id ? ' · ouverte' : ''}
-                      </Text>
-                    </View>
-                    <Pressable accessibilityRole="button" style={styles.link} onPress={() => reopen(purchase)}>
-                      <Text style={styles.linkText}>Rouvrir</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" style={styles.link} onPress={() => deletePurchase(purchase)}>
-                      <Text style={[styles.linkText, styles.missing]}>Supprimer</Text>
-                    </Pressable>
-                  </View>
-                ))}
-              </View>
-            )}
+          </ScrollView>
+        )}
+        {tab === 'pantry' && (
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <Text style={styles.section}>Dans mes placards ({stock.length})</Text>
+            <Pantry stock={stock} onCorrect={(correction) => keepCooked([...cooked, correction])} />
             <SyncPanel />
           </ScrollView>
         )}
-        {tab === 'recipes' && purchases.length === 0 && (
-          <Text style={[styles.hint, styles.content]}>
-            Enregistre d'abord une liste de courses pour consulter les recettes.
-          </Text>
-        )}
-        {tab === 'recipes' && purchases.length > 0 && (
-          <RecipeList
-            header={
-              have.size > 0 ? (
-                <View style={styles.header}>
-                  <StockList stock={stock} />
-                  <FilterBar
-                    selected={filter}
-                    lists={[fromWeb, ready, incomplete]}
-                    onSelect={setFilter}
-                  />
-                  <Button label="Chercher en ligne" onPress={search} disabled={searching} />
-                  <Text style={styles.detail}>
-                    Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
-                  </Text>
-                  {searching && <ActivityIndicator />}
-                  {onlineError && <Text style={styles.message}>{onlineError}</Text>}
-                  {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
-                </View>
-              ) : null
-            }
-            sections={
-              filter === null
-                ? [
-                    ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
-                    ...(ready.length + incomplete.length === 0
-                      ? []
-                      : [
-                          {
-                            title: `Réalisables maintenant (${ready.length})`,
-                            note:
-                              ready.length === 0
-                                ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
-                                : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
-                            data: ready,
-                          },
-                          { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
-                        ]),
-                  ]
-                : filteredSections(filter, fromWeb, [...ready, ...incomplete])
-            }
-            empty="Aucune recette n'utilise les ingrédients de tes listes."
-            onOpen={setOpened}
-          />
-        )}
-        {tab === 'favourites' && (
-          <RecipeList
-            sections={saved.length > 0 ? [{ data: saved }] : []}
-            empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
-            onOpen={setOpened}
-          />
+        {tab === 'recipes' && (
+          <>
+            <RecipeViews selected={recipeView} favourites={saved.length} onSelect={setRecipeView} />
+            {recipeView === 'favourites' ? (
+              <RecipeList
+                key="favourites"
+                sections={saved.length > 0 ? [{ data: saved }] : []}
+                empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
+                onOpen={setOpened}
+              />
+            ) : purchases.length === 0 ? (
+              <Text style={[styles.hint, styles.content]}>
+                Enregistre d'abord une liste de courses pour chercher des recettes.
+              </Text>
+            ) : (
+              <RecipeList
+                key="search"
+                header={
+                  have.size > 0 ? (
+                    <View style={styles.header}>
+                      {notice && <Text style={styles.owned}>{notice}</Text>}
+                      <FilterBar
+                        selected={filter}
+                        lists={[fromWeb, ready, incomplete]}
+                        onSelect={setFilter}
+                      />
+                      <Button label="Chercher en ligne" onPress={() => search(have)} disabled={searching} />
+                      <Text style={styles.detail}>
+                        Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
+                      </Text>
+                      {searching && <ActivityIndicator />}
+                      {onlineError && <Text style={styles.message}>{onlineError}</Text>}
+                      {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
+                    </View>
+                  ) : null
+                }
+                sections={
+                  filter === null
+                    ? [
+                        ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
+                        ...(ready.length + incomplete.length === 0
+                          ? []
+                          : [
+                              {
+                                title: `Réalisables maintenant (${ready.length})`,
+                                note:
+                                  ready.length === 0
+                                    ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
+                                    : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
+                                data: ready,
+                              },
+                              { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
+                            ]),
+                      ]
+                    : filteredSections(filter, fromWeb, [...ready, ...incomplete])
+                }
+                empty="Aucune recette n'utilise les ingrédients de tes listes."
+                onOpen={setOpened}
+              />
+            )}
+          </>
         )}
 
         </View>
@@ -703,33 +701,6 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-/** What the lists add up to, folded until asked for. */
-function StockList({ stock }: { stock: StockLine[] }) {
-  const [shown, setShown] = useState(false);
-  if (stock.length === 0) return null;
-  return (
-    <View style={styles.header}>
-      <Button
-        secondary
-        label={`${shown ? 'Masquer' : 'Voir'} mes ingrédients (${stock.length})`}
-        onPress={() => setShown(!shown)}
-      />
-      {shown &&
-        stock.map(({ id, name, totals, unknown }) => (
-          <View key={id} style={styles.item}>
-            <Text style={styles.tabEmoji}>{ingredientEmoji(id)}</Text>
-            <Text style={[styles.name, styles.itemText]}>{name}</Text>
-            <Text style={styles.detail}>
-              {[...totals.map(formatSize), unknown > 0 && `${showNumber(unknown)} sans poids`]
-                .filter(Boolean)
-                .join(' + ')}
-            </Text>
-          </View>
-        ))}
-    </View>
-  );
-}
-
 function filteredSections(filter: MissingFilter, fromWeb: Suggestion[], local: Suggestion[]) {
   const web = filterByMissing(fromWeb, filter);
   const found = filterByMissing(local, filter);
@@ -742,6 +713,32 @@ function filteredSections(filter: MissingFilter, fromWeb: Suggestion[], local: S
       data: found,
     },
   ];
+}
+
+/** The two halves of the recipes tab: looking for recipes, and the ones kept. */
+function RecipeViews(props: { selected: RecipeView; favourites: number; onSelect: (view: RecipeView) => void }) {
+  const views: { view: RecipeView; label: string }[] = [
+    { view: 'search', label: '🔎 Recherche' },
+    { view: 'favourites', label: `❤️ Mes favoris (${props.favourites})` },
+  ];
+  return (
+    <View style={styles.views}>
+      {views.map(({ view, label }) => {
+        const on = props.selected === view;
+        return (
+          <Pressable
+            key={view}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={[styles.view, on && styles.viewOn]}
+            onPress={() => props.onSelect(view)}
+          >
+            <Text style={[styles.viewText, on && styles.viewTextOn]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 /** One choice at a time; each chip says how many recipes it shows. */
@@ -823,7 +820,6 @@ function describeMissing(missing: string[]) {
   return `Il manque : ${shown}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`;
 }
 
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR');
 const showNumber = (value: number) => String(value).replace('.', ',');
 
 /** The number bought, with - and + for the usual case and a field for any other value. */
@@ -957,6 +953,19 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, color: colors.muted },
   owned: { fontSize: 14, fontWeight: '600', color: colors.green },
   missing: { fontSize: 14, color: colors.alert },
+  views: {
+    flexDirection: 'row',
+    gap: 4,
+    margin: 16,
+    marginBottom: 0,
+    padding: 4,
+    borderRadius: 16,
+    backgroundColor: colors.line,
+  },
+  view: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
+  viewOn: { backgroundColor: colors.card },
+  viewText: { fontSize: 15, fontWeight: '700', color: colors.muted },
+  viewTextOn: { color: colors.forest },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filter: {
     minHeight: 44,
