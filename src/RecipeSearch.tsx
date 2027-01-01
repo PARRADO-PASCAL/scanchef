@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderBottomWidth: 2, borderBottomColor: colors.line },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 6, borderBottomWidth: 4, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.green },
-  tabText: { fontSize: 14, fontWeight: '700', color: colors.muted },
+  tabText: { fontSize: 13, fontWeight: '700', color: colors.muted },
   tabTextOn: { color: colors.forest },
   count: { fontSize: 12, color: colors.muted },
 });

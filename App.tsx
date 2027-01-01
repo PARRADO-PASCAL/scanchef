@@ -253,7 +253,7 @@ export default function App() {
       store(() => {
         if (keys.includes('favourites')) setFavourites(loadFavourites());
         if (keys.includes('at-home')) setHome(loadAtHome());
-        if (keys.includes('online-favourites')) setKept(loadOnlineFavourites());
+        if (keys.includes('online-favourites')) setKept(loadOnlineFavourites().map(withCourse));
         if (keys.includes('purchases')) setPurchases(loadPurchases());
         if (keys.includes('cooked')) setCooked(loadCooked());
       });
@@ -264,7 +264,7 @@ export default function App() {
     store(() => {
       setFavourites(loadFavourites());
       setHome(loadAtHome());
-      setKept(loadOnlineFavourites());
+      setKept(loadOnlineFavourites().map(withCourse));
       setPurchases(loadPurchases());
       setCooked(loadCooked());
       refreshPantry();
