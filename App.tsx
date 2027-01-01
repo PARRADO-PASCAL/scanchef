@@ -25,6 +25,7 @@ import { categoryEmoji, ingredientEmoji } from './src/look';
 import { mergeLines } from './src/merge';
 import { searchOnline } from './src/online';
 import { Pantry } from './src/PantryScreen';
+import { PhotoCard } from './src/PhotoCard';
 import { createItem, formatSize, parseReceipt, type ReceiptItem, type Size } from './src/parseReceipt';
 import { describe, pickPhotos, readRows } from './src/readPhoto';
 import {
@@ -249,7 +250,7 @@ export default function App() {
   /** Asks before throwing away a list that was not saved. */
   function confirmDiscard(title: string, action: () => void) {
     if (!reading || reading.items.length === 0) return action();
-    Alert.alert(title, 'La liste en cours n\'est pas enregistrée.', [
+    Alert.alert(title, 'La liste en cours n\'est pas encore dans tes placards.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Continuer', style: 'destructive', onPress: action },
     ]);
@@ -296,7 +297,7 @@ export default function App() {
       savePurchases(next);
       setPurchases(next);
       closeList();
-      setNotice(`Liste enregistrée : ${items.length} produit${items.length > 1 ? 's' : ''}.`);
+      setNotice(`${items.length} produit${items.length > 1 ? 's ajoutés' : ' ajouté'} dans tes placards.`);
       // The search only takes the first few ingredients: those just bought go first.
       const left = stockOf(next, cooked).map((line) => line.id);
       const fresh = items.flatMap((item) => (item.cooking ? (ingredientOf(item.name) ?? []) : []));
@@ -422,30 +423,16 @@ export default function App() {
 
         {tab === 'shopping' && (
           <ScrollView contentContainerStyle={styles.content}>
-            <View style={styles.actions}>
-              <Button
-                icon="📷"
-                label={reading ? 'Ajouter une photo' : 'Photographier'}
-                onPress={() => pick('camera')}
-                disabled={busy}
-              />
-              <Button
-                secondary
-                icon="🖼️"
-                label={reading ? 'Depuis la galerie' : 'Choisir des photos'}
-                onPress={() => pick('library')}
-                disabled={busy}
-              />
-            </View>
+            <PhotoCard adding={reading !== null} disabled={busy} onPick={pick} />
             {busy && <ActivityIndicator size="large" />}
             {notice && <Text style={styles.owned}>{notice}</Text>}
             {!reading && !busy && (
               <View style={styles.welcome}>
-                <Text style={styles.welcomeTitle}>Qu'est-ce qu'on mange ?</Text>
+                <Text style={styles.welcomeTitle}>Pour une bonne lecture</Text>
                 {[
                   ['🧾', 'Pose le ticket à plat, bien éclairé, et cadre-le en entier.'],
                   ['✂️', "Long ticket ? Prends plusieurs photos : les lignes communes ne comptent qu'une fois."],
-                  ['🍳', 'Enregistre ta liste et découvre les recettes possibles.'],
+                  ['🍳', 'Vérifie la liste, ajoute-la dans tes placards et découvre les recettes.'],
                 ].map(([emoji, text]) => (
                   <View key={emoji} style={styles.stepRow}>
                     <Tile emoji={emoji} />
@@ -519,7 +506,7 @@ export default function App() {
             {reading && <TotalCheck reading={reading} />}
             {reading && reading.items.length > 0 && (
               <Button
-                label="Enregistrer ma liste de courses"
+                label="Ajouter des ingrédients dans mes placards"
                 onPress={saveList}
                 disabled={busy}
               />
@@ -584,7 +571,7 @@ export default function App() {
               />
             ) : purchases.length === 0 ? (
               <Text style={[styles.hint, styles.content]}>
-                Enregistre d'abord une liste de courses pour chercher des recettes.
+                Ajoute d'abord des ingrédients dans tes placards pour chercher des recettes.
               </Text>
             ) : (
               <RecipeList
@@ -906,13 +893,12 @@ const styles = StyleSheet.create({
   tabEmoji: { fontSize: 20 },
   tabText: { fontSize: 13, color: colors.muted },
   tabTextOn: { fontWeight: '700', color: colors.forest },
-  actions: { gap: 10 },
   content: { padding: 16, gap: 16 },
   list: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
   header: { paddingTop: 16, gap: 8 },
   stack: { gap: 8 },
   welcome: { ...card, padding: 16, gap: 14 },
-  welcomeTitle: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  welcomeTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   hintText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.muted },
   hint: { fontSize: 16, lineHeight: 23, color: colors.muted, paddingVertical: 8 },

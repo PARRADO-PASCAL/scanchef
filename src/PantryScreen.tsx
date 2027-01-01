@@ -57,7 +57,7 @@ export function Pantry({ stock, onCorrect }: Props) {
   }
 
   if (stock.length === 0) {
-    return <Text style={styles.empty}>Tes placards sont vides. Enregistre une liste de courses pour les remplir.</Text>;
+    return <Text style={styles.empty}>Tes placards sont vides. Scanne un ticket et ajoute ses ingrédients pour les remplir.</Text>;
   }
 
   return (
