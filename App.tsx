@@ -38,7 +38,7 @@ import {
   type Suggestion,
 } from './src/recipes';
 import { RecipeScreen, summary } from './src/RecipeScreen';
-import { CategoryBar, SearchField } from './src/RecipeSearch';
+import { CategoryTabs, SearchField } from './src/RecipeSearch';
 import {
   clearReceipt,
   loadAtHome,
@@ -626,7 +626,7 @@ export default function App() {
                     />
                     {notice && !typed && <Text style={styles.owned}>{notice}</Text>}
                     {categories.length > 0 && (
-                      <CategoryBar categories={categories} selected={chosen} onSelect={setCategory} />
+                      <CategoryTabs categories={categories} selected={chosen} onSelect={setCategory} />
                     )}
                     {(typed !== '' || have.size > 0) && (
                       <>
