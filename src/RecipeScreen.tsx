@@ -110,8 +110,9 @@ function attribution({ id, chef }: Recipe) {
   return `Recette${chef ? ` de ${chef}` : ''}, METRO France (metro.fr), licence CC BY 4.0`;
 }
 
-export function summary({ category, minutes, servings }: Recipe) {
-  return [category, minutes && `${minutes} min`, servings && `${servings} pers.`].filter(Boolean).join(', ');
+export function summary({ id, category, minutes, servings }: Recipe) {
+  const source = id.startsWith('WIKI-') && 'Wikibooks';
+  return [category, source, minutes && `${minutes} min`, servings && `${servings} pers.`].filter(Boolean).join(', ');
 }
 
 const styles = StyleSheet.create({

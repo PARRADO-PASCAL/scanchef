@@ -2,6 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import { markChanged } from './sync';
 import type { ParsedReceipt } from './parseReceipt';
+import { withCourse } from './browse';
 import type { Recipe } from './recipes';
 import { stockOf, type Cooking } from './stock';
 
@@ -41,7 +42,8 @@ export function saveAtHome(needs: string[]) {
 
 /** Favourites found online are kept whole, to stay readable without a connection. */
 export function loadOnlineFavourites(): Recipe[] {
-  return JSON.parse(Storage.getItemSync(ONLINE) ?? '[]') as Recipe[];
+  // Earlier versions gave other categories.
+  return (JSON.parse(Storage.getItemSync(ONLINE) ?? '[]') as Recipe[]).map(withCourse);
 }
 
 export function saveOnlineFavourites(recipes: Recipe[]) {

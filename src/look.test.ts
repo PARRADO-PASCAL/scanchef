@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import recipes from '../data/recipes.json' with { type: 'json' };
+import { courseOf } from './browse.ts';
 import { categoryEmoji, ingredientEmoji } from './look.ts';
 
 test('every category of the shipped recipes has its own pictogram', () => {
-  const unknown = recipes.map((r) => r.category).filter((c) => categoryEmoji(c) === '🍳');
+  const unknown = recipes.map(courseOf).filter((c) => categoryEmoji(c) === '🍳');
   assert.deepEqual([...new Set(unknown)], []);
 });
 
