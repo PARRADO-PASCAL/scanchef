@@ -1,7 +1,9 @@
 /**
  * Live recipe search in the French Wikibooks cookbook (CC BY-SA 4.0).
- * Only ingredient names leave the phone: never the receipt or its photo.
+ * Only ingredient names, or the words typed in the search field, leave the phone:
+ * never the receipt or its photo.
  */
+import { guessCategory } from './browse.ts';
 import { ingredientOf, STAPLES, displayName } from './ingredients.ts';
 import type { Recipe } from './recipes.ts';
 
@@ -96,15 +98,17 @@ export function parseRecipe({ pageid, title, revisions }: Page): Recipe | null {
   }
   if (!ingredients.length || !steps.length) return null;
 
+  const name = title.replace(/^.*\//, '');
+  const lines = ingredients.map((text) => ({ text, id: ingredientOf(text) }));
   return {
     id: `WIKI-${pageid}`,
-    title: title.replace(/^.*\//, ''),
-    category: 'Wikibooks',
+    title: name,
+    category: guessCategory(name, lines.map(({ id }) => id)),
     servings: null,
     minutes: null,
     chef: null,
     url: `https://fr.wikibooks.org/wiki/${encodeURI(title.replace(/ /g, '_'))}`,
-    ingredients: ingredients.map((text) => ({ text, id: ingredientOf(text) })),
+    ingredients: lines,
     steps,
   };
 }
@@ -155,4 +159,16 @@ export async function searchOnline(
   }
   if (failure && !found.size) throw failure;
   return [...found.values()];
+}
+
+/** Recipes matching the words typed, such as "gâteau". */
+export async function searchByName(
+  query: string,
+  get: typeof fetch = fetch,
+  wait: typeof pause = pause
+): Promise<Recipe[]> {
+  // Punctuation would be read as search operators.
+  const words = query.replace(/[^\p{L}\p{N}' -]+/gu, ' ').replace(/(^|\s)-+/g, ' ').trim();
+  if (!words) return [];
+  return (await searchPages(words, get, wait)).flatMap((page) => parseRecipe(page) ?? []);
 }

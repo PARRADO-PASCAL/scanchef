@@ -17,13 +17,14 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import recipeData from './data/recipes.json';
+import { categoriesOf, inCategory, matchesName } from './src/browse';
 import { applyCorrections, forget, lookup, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
 import { itemFromRow, rescueLearned } from './src/learn';
 import { categoryEmoji, ingredientEmoji } from './src/look';
 import { mergeLines } from './src/merge';
-import { searchOnline } from './src/online';
+import { searchByName, searchOnline } from './src/online';
 import { Pantry } from './src/PantryScreen';
 import { PhotoCard } from './src/PhotoCard';
 import { createItem, formatSize, parseReceipt, type ReceiptItem, type Size } from './src/parseReceipt';
@@ -37,6 +38,7 @@ import {
   type Suggestion,
 } from './src/recipes';
 import { RecipeScreen, summary } from './src/RecipeScreen';
+import { CategoryBar, SearchField } from './src/RecipeSearch';
 import {
   clearReceipt,
   loadAtHome,
@@ -130,9 +132,47 @@ export default function App() {
     [online, have]
   );
 
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<string | null>(null);
+  // What the web answered for the words typed.
+  const [named, setNamed] = useState<{ query: string; recipes: Recipe[] } | null>(null);
+  const typed = query.trim();
+  const namedFound = useMemo(
+    () => (named && named.query === typed ? named.recipes : null),
+    [named, typed]
+  );
+  // By name, every recipe is looked at, even those with nothing in the cupboards.
+  const byName = useMemo(() => {
+    const online = namedFound ?? [];
+    const local = [...RECIPES, ...kept.filter(({ id }) => !online.some((recipe) => recipe.id === id))];
+    const closest = (list: Recipe[]) =>
+      list.map((recipe) => compare(recipe, have)).sort((a, b) => a.missing.length - b.missing.length || b.owned - a.owned);
+    return { web: closest(online), local: closest(local.filter((recipe) => matchesName(recipe, typed))) };
+  }, [namedFound, kept, have, typed]);
+  const lists = typed ? [byName.web, byName.local] : [fromWeb, ready, incomplete];
+  const categories = categoriesOf(lists);
+  // A category that the new results do not have would hide everything.
+  const chosen = categories.some(({ name }) => name === category) ? category : null;
+
   function showSearch() {
     setTab('recipes');
     setRecipeView('search');
+    setQuery('');
+  }
+
+  async function searchName() {
+    if (!typed) return;
+    const run = ++latestSearch.current;
+    setSearching(true);
+    setOnlineError(null);
+    try {
+      const recipes = await searchByName(typed);
+      if (run === latestSearch.current) setNamed({ query: typed, recipes });
+    } catch (error) {
+      if (run === latestSearch.current) setOnlineError(`Recherche impossible : ${describe(error)}`);
+    } finally {
+      if (run === latestSearch.current) setSearching(false);
+    }
   }
 
   async function search(ingredients: Iterable<string>) {
@@ -358,7 +398,9 @@ export default function App() {
     const next = favourites.includes(id) ? favourites.filter((f) => f !== id) : [...favourites, id];
     setFavourites(next);
     const others = kept.filter((recipe) => recipe.id !== id);
-    const found = next.includes(id) ? online?.find((recipe) => recipe.id === id) : undefined;
+    const found = next.includes(id)
+      ? [...(online ?? []), ...(named?.recipes ?? [])].find((recipe) => recipe.id === id)
+      : undefined;
     const nextKept = found ? [...others, found] : others;
     setKept(nextKept);
     store(() => {
@@ -569,53 +611,70 @@ export default function App() {
                 empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
                 onOpen={setOpened}
               />
-            ) : purchases.length === 0 ? (
-              <Text style={[styles.hint, styles.content]}>
-                Ajoute d'abord des ingrédients dans tes placards pour chercher des recettes.
-              </Text>
             ) : (
               <RecipeList
                 key="search"
                 header={
-                  have.size > 0 ? (
-                    <View style={styles.header}>
-                      {notice && <Text style={styles.owned}>{notice}</Text>}
-                      <FilterBar
-                        selected={filter}
-                        lists={[fromWeb, ready, incomplete]}
-                        onSelect={setFilter}
-                      />
-                      <Button label="Chercher en ligne" onPress={() => search(have)} disabled={searching} />
-                      <Text style={styles.detail}>
-                        Wikibooks reçoit seulement des noms d'ingrédients, jamais ton ticket.
-                      </Text>
-                      {searching && <ActivityIndicator />}
-                      {onlineError && <Text style={styles.message}>{onlineError}</Text>}
-                      {online?.length === 0 && <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>}
-                    </View>
-                  ) : null
+                  <View style={styles.header}>
+                    <SearchField
+                      value={query}
+                      onChange={(next) => {
+                        setQuery(next);
+                        setOnlineError(null);
+                      }}
+                      onSubmit={searchName}
+                    />
+                    {notice && !typed && <Text style={styles.owned}>{notice}</Text>}
+                    {categories.length > 0 && (
+                      <CategoryBar categories={categories} selected={chosen} onSelect={setCategory} />
+                    )}
+                    {(typed !== '' || have.size > 0) && (
+                      <>
+                        <FilterBar
+                          selected={filter}
+                          lists={lists.map((list) => inCategory(list, chosen))}
+                          onSelect={setFilter}
+                        />
+                        <Button
+                          label={typed ? `Chercher « ${typed} » en ligne` : 'Chercher en ligne'}
+                          onPress={() => (typed ? searchName() : search(have))}
+                          disabled={searching}
+                        />
+                        <Text style={styles.detail}>
+                          Wikibooks reçoit seulement des noms d'ingrédients ou les mots cherchés, jamais ton ticket.
+                        </Text>
+                      </>
+                    )}
+                    {searching && <ActivityIndicator />}
+                    {onlineError && <Text style={styles.message}>{onlineError}</Text>}
+                    {(typed ? namedFound : online)?.length === 0 && (
+                      <Text style={styles.detail}>Aucune recette trouvée en ligne.</Text>
+                    )}
+                  </View>
                 }
                 sections={
-                  filter === null
-                    ? [
-                        ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
-                        ...(ready.length + incomplete.length === 0
-                          ? []
-                          : [
-                              {
-                                title: `Réalisables maintenant (${ready.length})`,
-                                note:
-                                  ready.length === 0
-                                    ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
-                                    : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
-                                data: ready,
-                              },
-                              { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
-                            ]),
-                      ]
-                    : filteredSections(filter, fromWeb, [...ready, ...incomplete])
+                  typed
+                    ? namedSections(filter, inCategory(byName.web, chosen), inCategory(byName.local, chosen))
+                    : have.size === 0
+                      ? []
+                      : filter === null
+                        ? allSections(
+                            inCategory(fromWeb, chosen),
+                            inCategory(ready, chosen),
+                            inCategory(incomplete, chosen)
+                          )
+                        : filteredSections(filter, inCategory(fromWeb, chosen), [
+                            ...inCategory(ready, chosen),
+                            ...inCategory(incomplete, chosen),
+                          ])
                 }
-                empty="Aucune recette n'utilise les ingrédients de tes listes."
+                empty={
+                  typed
+                    ? 'Aucune recette de ce nom dans l\'appli. Essaie en ligne.'
+                    : have.size === 0
+                      ? 'Cherche une recette par son nom, ou ajoute des ingrédients dans tes placards pour voir ce que tu peux cuisiner.'
+                      : "Aucune recette n'utilise les ingrédients de tes listes."
+                }
                 onOpen={setOpened}
               />
             )}
@@ -702,6 +761,34 @@ function filteredSections(filter: MissingFilter, fromWeb: Suggestion[], local: S
   ];
 }
 
+function allSections(fromWeb: Suggestion[], ready: Suggestion[], incomplete: Suggestion[]) {
+  return [
+    ...(fromWeb.length > 0 ? [{ title: `Trouvées en ligne (${fromWeb.length})`, data: fromWeb }] : []),
+    ...(ready.length + incomplete.length === 0
+      ? []
+      : [
+          {
+            title: `Réalisables maintenant (${ready.length})`,
+            note:
+              ready.length === 0
+                ? 'Aucune pour le moment. Ouvre une recette ci-dessous et touche les ingrédients que tu as déjà chez toi.'
+                : 'Sel, huile, farine et autres basiques sont supposés être dans ton placard. Vérifie les quantités.',
+            data: ready,
+          },
+          { title: 'Il manque des ingrédients', data: incomplete.slice(0, INCOMPLETE_SHOWN) },
+        ]),
+  ];
+}
+
+/** The results of a search by name: the app's recipes, then those from the web. */
+function namedSections(filter: MissingFilter, web: Suggestion[], local: Suggestion[]) {
+  const section = (title: string, list: Suggestion[]) => {
+    const data = filterByMissing(list, filter);
+    return data.length > 0 ? [{ title: `${title} (${data.length})`, data }] : [];
+  };
+  return [...section("Dans l'appli", local), ...section('Trouvées en ligne', web)];
+}
+
 /** The two halves of the recipes tab: looking for recipes, and the ones kept. */
 function RecipeViews(props: { selected: RecipeView; favourites: number; onSelect: (view: RecipeView) => void }) {
   const views: { view: RecipeView; label: string }[] = [
@@ -765,6 +852,7 @@ function RecipeList(props: {
 }) {
   return (
     <SectionList
+      keyboardShouldPersistTaps="handled"
       sections={props.sections}
       stickySectionHeadersEnabled={false}
       ListHeaderComponent={props.header ?? undefined}

@@ -90,6 +90,8 @@ const byCategory = new Map([
   ['Réceptions', '🥂'],
   ['Burgers', '🍔'],
   ['Cuisine durable', '🌱'],
+  ['Soupes', '🍜'],
+  ['Salades', '🥗'],
 ]);
 
 /** Recipes found online may carry a category of their own. */

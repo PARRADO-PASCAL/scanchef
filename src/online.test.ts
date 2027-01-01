@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseRecipe, plainText, searchOnline, searchUrl } from './online.ts';
+import { parseRecipe, plainText, searchByName, searchOnline, searchUrl } from './online.ts';
 
 // Made-up page in MediaWiki markup: not copied from Wikibooks.
 const content = `{{Recette}}
@@ -78,4 +78,16 @@ test('keeps what the other ingredients found', async () => {
 test('keeps the word a template wraps', () => {
   assert.equal(plainText('30 g de {{i|beurre}} doux'), '30 g de beurre doux');
   assert.equal(plainText('{{frac|1|2}} litre de lait{{Référence nécessaire|date=2020}}'), '1/2 litre de lait');
+});
+
+test('searches by name, without search operators', async () => {
+  const urls: string[] = [];
+  const get = (async (url: string) => {
+    urls.push(url);
+    return new Response(JSON.stringify({ query: { pages: [page] } }));
+  }) as typeof fetch;
+  assert.equal((await searchByName(' gâteau -"', get)).length, 1);
+  assert.equal(urls[0], searchUrl('gâteau'));
+  assert.deepEqual(await searchByName('"', get), []);
+  assert.equal(urls.length, 1);
 });
