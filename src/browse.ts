@@ -47,17 +47,26 @@ const SAVOURY = [
 
 const STARTER_NAMES = /\b(soupes?|veloutes?|potages?|gaspacho|salades?|carpaccio|tartare|terrine|verrines?|houmous|bruschetta)\b/;
 const DESSERT_NAMES =
-  /\b(gateaux?|cake|muffins?|cookies?|biscuits?|tartelettes?|clafoutis|crumble|brownies?|crepes?|gaufres?|beignets?|flans?|compotes?|sorbets?|glaces?|tiramisu|meringues?|macarons?|confitures?|far breton|riz au lait|mousse au chocolat|creme brulee|creme caramel)\b/;
+  /\b(gateaux?|cake|muffins?|cookies?|biscuits?|tartelettes?|clafoutis|crumble|brownies?|crepes?|gaufres?|beignets?|flans?|compotes?|sorbets?|glaces?|tiramisu|meringues?|macarons?|confitures?|far breton|riz au lait|mousse au chocolat|creme brulee|creme caramel|buches?|charlotte|cheesecake|fondant|mousse (aux (fraises|fruits|trois chocolats)|onctueuse au chocolat)|ile flottante|panna cotta|pancakes?|madeleines?|sables|quatre quarts|tarte (tatin|(au|aux|a la) (chocolat|citron|pommes?(?! de terre)|fraises|kiwis|mirabelles|myrtilles|rhubarbe|sucre|noix))|creme (anglaise|patissiere|chantilly|dessert|glacee|catalane)|fraisier|foret noire|paris brest|saint honore|banana split|peche melba|dame blanche|donuts?|pain d epices|galette des rois|kouglof|kouign|truffe au chocolat|profiteroles|eclairs?|salades? de fruits|soupe sucree|caramel)\b/;
+// Sweet-sounding titles that are not desserts: "cake aux olives", "gâteau de foies".
+const SAVOURY_NAMES = /\b(olives|homard|courgettes?|foies?|pommes? de terre|anchois|saumon|thon|crabe|roquefort|biltong|hortobagy|de mer)\b/;
+const SAUCE_NAMES = /^(sauce|vinaigrette|mayonnaise|mahonesa|marinade|bechamel|aioli|beurre blanc|harissa|remoulade)\b|^pesto$/;
 
 // Titles that name a drink whatever goes in it: a tomato juice is still a drink.
 const DRINK_NAMES =
-  /\bsmoothies?\b|\bmilk ?shakes?\b|^(jus(?! de (viande|veau|volaille|poisson|cuisson))|boissons?|lassi|limonade|citronnade|orangeade|sirop|sangria|punch|grog|vin chaud|chocolat chaud|the|tisane|infusion|cafe (frappe|glace)|liqueur|ratafia|mocktail|mojito|pina colada|margarita|daiquiri|caipirinha|spritz|kir|bloody mary|horchata|ayran|bissap|hypocras)\b/;
+  /\bsmoothies?\b|\bmilk ?shakes?\b|^(jus(?! de (viande|veau|volaille|poisson|cuisson))|boissons?|lassi|limonade|citronnade|orangeade|sirop|sangria|punch|grog|vin chaud|chocolat chaud|the|tisane|infusion|cafe (frappe|glace)|liqueur|ratafia|mocktail|mojito|pina colada|chai|tchai|lait de poule|tinto|calimucho|singapour sling|vin de|margarita|daiquiri|caipirinha|spritz|kir|bloody mary|horchata|ayran|bissap|hypocras)\b/;
 
 /**
  * The course of a recipe. The app's own recipes keep what their first category and the lists
  * above say; those found online are read from their title, then their ingredients.
  */
-export function courseOf({ id, title, category, ingredients }: Omit<Recipe, 'url' | 'steps' | 'chef' | 'servings' | 'minutes'>): string {
+export function courseOf({
+  id,
+  title,
+  category,
+  ingredients,
+  url,
+}: Omit<Recipe, 'url' | 'steps' | 'chef' | 'servings' | 'minutes'> & { url?: string | null }): string {
   if (!id.startsWith('WIKI-')) {
     if (category === 'Desserts' || SWEETS.has(id)) return 'Desserts';
     if (STARTERS.has(id)) return 'Entrées';
@@ -65,11 +74,16 @@ export function courseOf({ id, title, category, ingredients }: Omit<Recipe, 'url
   }
   const name = simplify(title);
   const savoury = ingredients.some((line) => line.id !== null && SAVOURY.includes(line.id));
-  if (/^(sauce|vinaigrette|mayonnaise|marinade)\b/.test(name)) return 'Sauces';
+  // The cookbook files its drinks and some desserts in folders of their own.
+  const folder = /Livre_de_cuisine\/(Boissons|Desserts)\//.exec(url ?? '')?.[1];
+  if (folder) return folder;
+  if (SAUCE_NAMES.test(name)) return 'Sauces';
   // "Cocktail de crevettes" is a starter.
   if (DRINK_NAMES.test(name) || (/^cocktail\b/.test(name) && !savoury)) return 'Boissons';
+  // Before the starters: "salade de fruits" is not one.
+  if (/^(salades? de fruits|soupe sucree)\b/.test(name)) return 'Desserts';
   if (STARTER_NAMES.test(name) || /^cocktail\b/.test(name)) return 'Entrées';
-  if (savoury) return 'Plats';
+  if (savoury || SAVOURY_NAMES.test(name)) return 'Plats';
   const sweet = ingredients.some((line) => line.id === 'sucre' || line.id === 'chocolat');
   return DESSERT_NAMES.test(name) || sweet ? 'Desserts' : 'Plats';
 }

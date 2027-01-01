@@ -100,14 +100,15 @@ export function parseRecipe({ pageid, title, revisions }: Page): Recipe | null {
 
   const name = title.replace(/^.*\//, '');
   const lines = ingredients.map((text) => ({ text, id: ingredientOf(text) }));
+  const url = `https://fr.wikibooks.org/wiki/${encodeURI(title.replace(/ /g, '_'))}`;
   return {
     id: `WIKI-${pageid}`,
     title: name,
-    category: courseOf({ id: `WIKI-${pageid}`, title: name, category: '', ingredients: lines }),
+    category: courseOf({ id: `WIKI-${pageid}`, title: name, category: '', ingredients: lines, url }),
     servings: null,
     minutes: null,
     chef: null,
-    url: `https://fr.wikibooks.org/wiki/${encodeURI(title.replace(/ /g, '_'))}`,
+    url,
     ingredients: lines,
     steps,
   };
