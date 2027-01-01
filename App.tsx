@@ -150,6 +150,11 @@ export default function App() {
     return { web: closest(online), local: closest(local.filter((recipe) => matchesName(recipe, typed))) };
   }, [namedFound, kept, have, typed]);
   const lists = typed ? [byName.web, byName.local] : [fromWeb, ready, incomplete];
+  // Favourites have their own tabs: a choice made there does not filter the search.
+  const [savedCategory, setSavedCategory] = useState<string | null>(null);
+  const savedCategories = categoriesOf([saved]);
+  const savedChosen = savedCategories.some(({ name }) => name === savedCategory) ? savedCategory : null;
+  const shownSaved = inCategory(saved, savedChosen);
   const categories = categoriesOf(lists);
   // A category that the new results do not have would hide everything.
   const chosen = categories.some(({ name }) => name === category) ? category : null;
@@ -607,7 +612,14 @@ export default function App() {
             {recipeView === 'favourites' ? (
               <RecipeList
                 key="favourites"
-                sections={saved.length > 0 ? [{ data: saved }] : []}
+                header={
+                  saved.length > 0 ? (
+                    <View style={styles.header}>
+                      <CategoryTabs categories={savedCategories} selected={savedChosen} onSelect={setSavedCategory} />
+                    </View>
+                  ) : null
+                }
+                sections={shownSaved.length > 0 ? [{ data: shownSaved }] : []}
                 empty="Aucun favori. Ouvre une recette et touche « Ajouter aux favoris »."
                 onOpen={setOpened}
               />
