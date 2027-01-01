@@ -17,7 +17,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import recipeData from './data/recipes.json';
-import { categoriesOf, inCategory, matchesName } from './src/browse';
+import { categoriesOf, inCategory, matchesName, withCourse } from './src/browse';
 import { applyCorrections, forget, lookup, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
 import { ItemEditor } from './src/ItemEditor';
@@ -63,7 +63,7 @@ import { onSyncedData, syncNow } from './src/sync';
 import { Button, card, colors, Tile } from './src/ui';
 import { restate, unsizedProducts, withSize, type Unsized } from './src/unsized';
 
-const RECIPES = recipeData as Recipe[];
+const RECIPES = (recipeData as Recipe[]).map(withCourse);
 
 /** Without a filter, only the closest incomplete recipes are listed. */
 const INCOMPLETE_SHOWN = 40;

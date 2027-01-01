@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { categoriesOf, guessCategory, inCategory, matchesName } from './browse.ts';
+import { readFileSync } from 'node:fs';
+import { categoriesOf, courseOf, inCategory, matchesName, STARTERS, SWEETS } from './browse.ts';
 import { compare, type Recipe } from './recipes.ts';
 
 const recipe = (title: string, category = 'Desserts'): Recipe => ({
@@ -24,20 +25,33 @@ test('finds a recipe by name, whatever the accents and plurals', () => {
   assert.ok(!matchesName(recipe('Gâteau au yaourt'), '  '));
 });
 
-test('gives a category to recipes found online', () => {
-  assert.equal(guessCategory('Gâteau au yaourt', ['yaourt', 'oeuf', 'sucre']), 'Desserts');
-  assert.equal(guessCategory('Gâteau de foies', ['poulet']), 'Viandes');
-  assert.equal(guessCategory('Gâteau de courgettes', ['courgette', 'oeuf']), 'Plats du jour');
-  assert.equal(guessCategory('Velouté de potiron', ['potiron']), 'Soupes');
-  assert.equal(guessCategory('Omelette', ['oeuf']), 'Autres recettes');
+const found = (title: string, ids: string[]) =>
+  courseOf({ id: 'WIKI-1', title, category: '', ingredients: ids.map((id) => ({ text: id, id })) });
+
+test('gives a course to recipes found online', () => {
+  assert.equal(found('Gâteau au yaourt', ['yaourt', 'oeuf', 'sucre']), 'Desserts');
+  assert.equal(found('Gâteau de foies', ['poulet']), 'Plats');
+  assert.equal(found('Velouté de potiron', ['potiron']), 'Entrées');
+  assert.equal(found('Sauce au chocolat', ['chocolat']), 'Sauces');
+  assert.equal(found('Omelette', ['oeuf']), 'Plats');
 });
 
-test('lists and filters categories', () => {
-  const list = [recipe('a'), recipe('b', 'Sauces'), recipe('c')].map((r) => compare(r, new Set()));
+test('sorts the recipes of the app into courses', () => {
+  const recipes = JSON.parse(readFileSync(new URL('../data/recipes.json', import.meta.url), 'utf8')) as Recipe[];
+  const ids = new Set(recipes.map(({ id }) => id));
+  assert.deepEqual([...STARTERS, ...SWEETS].filter((id) => !ids.has(id)), []);
+  const course = (title: string) => courseOf(recipes.find((r) => r.title === title)!);
+  assert.equal(course('Planche Italie'), 'Entrées');
+  assert.equal(course('Steak au poivre'), 'Plats');
+  assert.equal(course('Flan Bonet'), 'Desserts');
+});
+
+test('lists courses in the order of a meal, without the sauces', () => {
+  const list = [recipe('a'), recipe('b', 'Sauces'), recipe('c', 'Entrées')].map((r) => compare(r, new Set()));
   assert.deepEqual(categoriesOf([list]), [
-    { name: 'Desserts', count: 2 },
-    { name: 'Sauces', count: 1 },
+    { name: 'Entrées', count: 1 },
+    { name: 'Desserts', count: 1 },
   ]);
-  assert.equal(inCategory(list, 'Sauces').length, 1);
+  assert.equal(inCategory(list, 'Desserts').length, 1);
   assert.equal(inCategory(list, null).length, 3);
 });

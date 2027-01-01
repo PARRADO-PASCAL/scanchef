@@ -74,25 +74,10 @@ const byIngredient = new Map(INGREDIENT_GROUPS.flatMap(([emoji, names]) => names
 export const ingredientEmoji = (ingredient: string | null) => byIngredient.get(ingredient ?? '') ?? '🛒';
 
 const byCategory = new Map([
+  ['Entrées', '🥗'],
+  ['Plats', '🍽️'],
   ['Desserts', '🍰'],
-  ['Poissons et fruits de mer', '🐟'],
-  ['Viandes', '🥩'],
-  ['Cuisine asiatique', '🥢'],
-  ['Plats du jour', '🍽️'],
-  ['Snacking', '🥪'],
-  ['Cuisine italienne', '🍝'],
-  ["Plats d'hiver", '🍲'],
-  ['Pizzas', '🍕'],
   ['Sauces', '🥣'],
-  ['Cuisine végétale', '🥗'],
-  ['Fromages', '🧀'],
-  ['Planches apéritives', '🫒'],
-  ['Réceptions', '🥂'],
-  ['Burgers', '🍔'],
-  ['Cuisine durable', '🌱'],
-  ['Soupes', '🍜'],
-  ['Salades', '🥗'],
 ]);
 
-/** Recipes found online may carry a category of their own. */
 export const categoryEmoji = (category: string) => byCategory.get(category) ?? '🍳';

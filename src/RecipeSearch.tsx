@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { categoryEmoji } from './look';
 import { colors } from './ui';
@@ -32,39 +32,36 @@ export function SearchField(props: { value: string; onChange: (value: string) =>
   );
 }
 
-/** One tab per category, to scroll sideways. */
+/** One tab per course, sharing the width so that all stay in sight. */
 export function CategoryTabs(props: {
   categories: { name: string; count: number }[];
   selected: string | null;
   onSelect: (category: string | null) => void;
 }) {
-  const chips: { name: string | null; label: string }[] = [
-    { name: null, label: '🍴 Toutes' },
-    ...props.categories.map(({ name, count }) => ({ name, label: `${categoryEmoji(name)} ${name} (${count})` })),
+  const tabs = [
+    { name: null as string | null, emoji: '🍴', label: 'Toutes', count: null as number | null },
+    ...props.categories.map(({ name, count }) => ({ name, emoji: categoryEmoji(name), label: name, count })),
   ];
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      style={styles.tabBar}
-      contentContainerStyle={styles.tabs}
-    >
-      {chips.map(({ name, label }) => {
+    <View style={styles.tabs}>
+      {tabs.map(({ name, emoji, label, count }) => {
         const on = props.selected === name;
         return (
           <Pressable
             key={label}
             accessibilityRole="tab"
+            accessibilityLabel={count === null ? label : `${label} (${count})`}
             accessibilityState={{ selected: on }}
             style={[styles.tab, on && styles.tabOn]}
             onPress={() => props.onSelect(name)}
           >
+            <Text style={styles.icon}>{emoji}</Text>
             <Text style={[styles.tabText, on && styles.tabTextOn]}>{label}</Text>
+            <Text style={styles.count}>{count ?? ' '}</Text>
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -83,11 +80,10 @@ const styles = StyleSheet.create({
   input: { flex: 1, minHeight: 48, fontSize: 16, color: colors.ink },
   clear: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
   clearText: { fontSize: 18, color: colors.muted },
-  tabBar: { borderBottomWidth: 2, borderBottomColor: colors.line },
-  tabs: { gap: 4 },
-  // The line under the chosen tab sits on the bar's own line.
-  tab: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 4, borderBottomColor: 'transparent' },
+  tabs: { flexDirection: 'row', borderBottomWidth: 2, borderBottomColor: colors.line },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 6, borderBottomWidth: 4, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.green },
-  tabText: { fontSize: 15, fontWeight: '700', color: colors.muted },
+  tabText: { fontSize: 14, fontWeight: '700', color: colors.muted },
   tabTextOn: { color: colors.forest },
+  count: { fontSize: 12, color: colors.muted },
 });

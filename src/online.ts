@@ -3,7 +3,7 @@
  * Only ingredient names, or the words typed in the search field, leave the phone:
  * never the receipt or its photo.
  */
-import { guessCategory } from './browse.ts';
+import { courseOf } from './browse.ts';
 import { ingredientOf, STAPLES, displayName } from './ingredients.ts';
 import type { Recipe } from './recipes.ts';
 
@@ -103,7 +103,7 @@ export function parseRecipe({ pageid, title, revisions }: Page): Recipe | null {
   return {
     id: `WIKI-${pageid}`,
     title: name,
-    category: guessCategory(name, lines.map(({ id }) => id)),
+    category: courseOf({ id: `WIKI-${pageid}`, title: name, category: '', ingredients: lines }),
     servings: null,
     minutes: null,
     chef: null,
