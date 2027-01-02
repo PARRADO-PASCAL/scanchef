@@ -24,6 +24,9 @@ const DISCOVERY = {
 const REFRESH_KEY = 'google-refresh-token';
 
 let access: { token: string; until: number } | null = null;
+let account: Account | null = null;
+
+export type Account = { email: string; name: string };
 
 /** Whether this build has a Google client to sign in with. */
 export function isConfigured(): boolean {
@@ -71,6 +74,7 @@ export async function signIn(): Promise<boolean> {
   );
   if (!tokens.refreshToken) throw new Error("Google n'a pas donné d'autorisation durable.");
   await SecureStore.setItemAsync(REFRESH_KEY, tokens.refreshToken);
+  account = null;
   access = { token: tokens.accessToken, until: Date.now() + (tokens.expiresIn ?? 3600) * 1000 };
   return true;
 }
@@ -92,9 +96,26 @@ export async function accessToken(): Promise<string> {
   }
 }
 
+/**
+ * Who is signed in. Asked to Drive, which answers with the `drive.file` scope alone, so that
+ * nobody has to sign in again or give a new permission.
+ */
+export async function currentAccount(): Promise<Account> {
+  if (account) return account;
+  const response = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)', {
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+  });
+  if (!response.ok) throw new Error(`Google a répondu ${response.status}.`);
+  const { user } = (await response.json()) as { user?: { displayName?: string; emailAddress?: string } };
+  if (!user?.emailAddress) throw new Error("Google n'a pas donné d'adresse.");
+  account = { email: user.emailAddress, name: user.displayName ?? '' };
+  return account;
+}
+
 export async function signOut(): Promise<void> {
   const refreshToken = await SecureStore.getItemAsync(REFRESH_KEY);
   access = null;
+  account = null;
   await SecureStore.deleteItemAsync(REFRESH_KEY);
   if (refreshToken) await revokeAsync({ token: refreshToken, clientId: CLIENT_ID }, DISCOVERY).catch(() => false);
 }

@@ -34,6 +34,20 @@ test('gives a course to recipes found online', () => {
   assert.equal(found('Velouté de potiron', ['potiron']), 'Entrées');
   assert.equal(found('Sauce au chocolat', ['chocolat']), 'Sauces');
   assert.equal(found('Omelette', ['oeuf']), 'Plats');
+  assert.equal(found('Smoothie à la banane', ['banane', 'lait', 'sucre']), 'Boissons');
+  assert.equal(found('Jus de tomate', ['tomate']), 'Boissons');
+  assert.equal(found('Thé à la menthe', ['sucre']), 'Boissons');
+  assert.equal(found('Piña colada', ['ananas']), 'Boissons');
+  assert.equal(found('Banana split', []), 'Desserts');
+  assert.equal(found('Salade de fruits', ['sucre']), 'Desserts');
+  assert.equal(found('Cake aux olives', []), 'Plats');
+  assert.equal(found('Béchamel', ['lait']), 'Sauces');
+  const filed = (folder: string, title: string) =>
+    courseOf({ id: 'WIKI-1', title, category: '', ingredients: [], url: `https://fr.wikibooks.org/wiki/Livre_de_cuisine/${folder}/x` });
+  assert.equal(filed('Boissons/Cocktails', 'Americano'), 'Boissons');
+  assert.equal(filed('Desserts', '%C3%89clair'), 'Desserts');
+  assert.equal(found('Cocktail de crevettes', ['crevette']), 'Entrées');
+  assert.equal(found('Gâteau au jus d’orange', ['sucre']), 'Desserts');
 });
 
 test('sorts the recipes of the app into courses', () => {

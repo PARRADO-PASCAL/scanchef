@@ -45,7 +45,7 @@ Repository → Settings → Secrets and variables → Actions → **Variables** 
 - `SCANCHEF_CLIENT_ID` = the main client ID
 - `SCANCHEF_CLIENT_ID_PR` = the PR client ID
 
-If a variable is empty the build still works; the "Sauvegarde Google Sheets" card is simply hidden.
+If a variable is empty the build still works; the "Compte" tab only says that Google sign-in is not available.
 
 ## Local development
 

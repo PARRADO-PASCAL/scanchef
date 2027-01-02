@@ -17,6 +17,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import recipeData from './data/recipes.json';
+import { AccountScreen } from './src/AccountScreen';
 import { categoriesOf, inCategory, matchesName, withCourse } from './src/browse';
 import { applyCorrections, forget, lookup, remember } from './src/corrections';
 import { ingredientOf } from './src/ingredients';
@@ -58,7 +59,6 @@ import {
   type Reading,
 } from './src/storage';
 import { stockOf, type Cooking, type Used } from './src/stock';
-import { SyncPanel } from './src/SyncPanel';
 import { onSyncedData, syncNow } from './src/sync';
 import { Button, card, colors, Tile } from './src/ui';
 import { restate, unsizedProducts, withSize, type Unsized } from './src/unsized';
@@ -75,12 +75,13 @@ const FILTERS: { value: MissingFilter; label: string; title: string }[] = [
   { value: 2, label: 'Manque 2', title: 'Il manque deux ingrédients' },
 ];
 
-type Tab = 'shopping' | 'pantry' | 'recipes';
+type Tab = 'shopping' | 'pantry' | 'recipes' | 'account';
 type RecipeView = 'search' | 'favourites';
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'shopping', label: 'Courses', icon: '🧾' },
   { tab: 'pantry', label: 'Placards', icon: '🫙' },
   { tab: 'recipes', label: 'Recettes', icon: '🍳' },
+  { tab: 'account', label: 'Compte', icon: '👤' },
 ];
 
 const euros = (value: number) => `${value.toFixed(2).replace('.', ',')} €`;
@@ -252,7 +253,7 @@ export default function App() {
       store(() => {
         if (keys.includes('favourites')) setFavourites(loadFavourites());
         if (keys.includes('at-home')) setHome(loadAtHome());
-        if (keys.includes('online-favourites')) setKept(loadOnlineFavourites());
+        if (keys.includes('online-favourites')) setKept(loadOnlineFavourites().map(withCourse));
         if (keys.includes('purchases')) setPurchases(loadPurchases());
         if (keys.includes('cooked')) setCooked(loadCooked());
       });
@@ -263,7 +264,7 @@ export default function App() {
     store(() => {
       setFavourites(loadFavourites());
       setHome(loadAtHome());
-      setKept(loadOnlineFavourites());
+      setKept(loadOnlineFavourites().map(withCourse));
       setPurchases(loadPurchases());
       setCooked(loadCooked());
       refreshPantry();
@@ -603,7 +604,12 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text style={styles.section}>Dans mes placards ({stock.length})</Text>
             <Pantry stock={stock} onCorrect={(correction) => keepCooked([...cooked, correction])} />
-            <SyncPanel />
+          </ScrollView>
+        )}
+        {tab === 'account' && (
+          <ScrollView contentContainerStyle={styles.content}>
+            <Text style={styles.section}>Mon compte</Text>
+            <AccountScreen />
           </ScrollView>
         )}
         {tab === 'recipes' && (

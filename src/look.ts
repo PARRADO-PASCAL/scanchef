@@ -77,6 +77,7 @@ const byCategory = new Map([
   ['Entrées', '🥗'],
   ['Plats', '🍽️'],
   ['Desserts', '🍰'],
+  ['Boissons', '🥤'],
   ['Sauces', '🥣'],
 ]);
 
