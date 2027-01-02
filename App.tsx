@@ -42,11 +42,13 @@ import { RecipeScreen, summary } from './src/RecipeScreen';
 import { CategoryTabs, SearchField } from './src/RecipeSearch';
 import {
   clearReceipt,
+  keepRecent,
   loadAtHome,
   loadCooked,
   loadFavourites,
   loadOnlineFavourites,
   loadPurchases,
+  loadRecent,
   refreshPantry,
   loadReceipt,
   saveAtHome,
@@ -98,6 +100,7 @@ export default function App() {
   const [favourites, setFavourites] = useState<string[]>([]);
   const [online, setOnline] = useState<Recipe[] | null>(null);
   const [kept, setKept] = useState<Recipe[]>([]);
+  const [recent, setRecent] = useState<Recipe[]>([]);
   const [searching, setSearching] = useState(false);
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [home, setHome] = useState<string[]>([]);
@@ -144,12 +147,15 @@ export default function App() {
   );
   // By name, every recipe is looked at, even those with nothing in the cupboards.
   const byName = useMemo(() => {
-    const online = namedFound ?? [];
+    const found = namedFound ?? [];
+    // What earlier searches found answers while the word is still being typed.
+    const earlier = recent.filter((recipe) => matchesName(recipe, typed) && !found.some(({ id }) => id === recipe.id));
+    const online = [...found, ...earlier];
     const local = [...RECIPES, ...kept.filter(({ id }) => !online.some((recipe) => recipe.id === id))];
     const closest = (list: Recipe[]) =>
       list.map((recipe) => compare(recipe, have)).sort((a, b) => a.missing.length - b.missing.length || b.owned - a.owned);
     return { web: closest(online), local: closest(local.filter((recipe) => matchesName(recipe, typed))) };
-  }, [namedFound, kept, have, typed]);
+  }, [namedFound, recent, kept, have, typed]);
   const lists = typed ? [byName.web, byName.local] : [fromWeb, ready, incomplete];
   // Favourites have their own tabs: a choice made there does not filter the search.
   const [savedCategory, setSavedCategory] = useState<string | null>(null);
@@ -166,6 +172,13 @@ export default function App() {
     setQuery('');
   }
 
+  function keepFound(recipes: Recipe[]) {
+    store(() => {
+      keepRecent(recipes);
+      setRecent(loadRecent());
+    });
+  }
+
   async function searchName() {
     if (!typed) return;
     const run = ++latestSearch.current;
@@ -173,6 +186,7 @@ export default function App() {
     setOnlineError(null);
     try {
       const recipes = await searchByName(typed);
+      keepFound(recipes);
       if (run === latestSearch.current) setNamed({ query: typed, recipes });
     } catch (error) {
       if (run === latestSearch.current) setOnlineError(`Recherche impossible : ${describe(error)}`);
@@ -188,6 +202,7 @@ export default function App() {
     setOnlineError(null);
     try {
       const found = await searchOnline(ingredients);
+      keepFound(found);
       if (run === latestSearch.current) setOnline(found);
     } catch (error) {
       if (run === latestSearch.current) setOnlineError(`Recherche impossible : ${describe(error)}`);
@@ -265,6 +280,7 @@ export default function App() {
       setFavourites(loadFavourites());
       setHome(loadAtHome());
       setKept(loadOnlineFavourites().map(withCourse));
+      setRecent(loadRecent());
       setPurchases(loadPurchases());
       setCooked(loadCooked());
       refreshPantry();
@@ -405,7 +421,7 @@ export default function App() {
     setFavourites(next);
     const others = kept.filter((recipe) => recipe.id !== id);
     const found = next.includes(id)
-      ? [...(online ?? []), ...(named?.recipes ?? [])].find((recipe) => recipe.id === id)
+      ? [...(online ?? []), ...(named?.recipes ?? []), ...recent].find((recipe) => recipe.id === id)
       : undefined;
     const nextKept = found ? [...others, found] : others;
     setKept(nextKept);

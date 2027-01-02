@@ -3,6 +3,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { markChanged } from './sync';
 import type { ParsedReceipt } from './parseReceipt';
 import { withCourse } from './browse';
+import { addRecent, stillRecent, type Recent } from './recent';
 import type { Recipe } from './recipes';
 import { stockOf, type Cooking } from './stock';
 
@@ -14,6 +15,7 @@ const ONLINE = 'online-favourites';
 const PURCHASES = 'purchases';
 const COOKED = 'cooked';
 const PANTRY = 'pantry';
+const RECENT = 'online-recent';
 
 /** The list being built. savedId only comes from earlier versions, which kept a saved list here. */
 export type Reading = ParsedReceipt & { rows: string[]; savedId?: string };
@@ -49,6 +51,17 @@ export function loadOnlineFavourites(): Recipe[] {
 export function saveOnlineFavourites(recipes: Recipe[]) {
   Storage.setItemSync(ONLINE, JSON.stringify(recipes));
   markChanged(ONLINE);
+}
+
+const readRecent = () => JSON.parse(Storage.getItemSync(RECENT) ?? '[]') as Recent[];
+
+/** What online searches found lately. It stays on the phone: no sync. */
+export function loadRecent(): Recipe[] {
+  return stillRecent(readRecent(), Date.now()).map(({ recipe }) => withCourse(recipe));
+}
+
+export function keepRecent(found: Recipe[]) {
+  Storage.setItemSync(RECENT, JSON.stringify(addRecent(readRecent(), found, Date.now())));
 }
 
 export function loadReceipt(): Reading | null {
